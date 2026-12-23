@@ -4,9 +4,12 @@ A family Christmas quiz night in the classic answer-and-question format. The AI 
 
 The board is a pile of wrapped presents under string lights, the scores hang as gift tags on a garland, and the music is all public-domain carols (Jingle Bells, Deck the Halls, Carol of the Bells) played on synthesised celesta, music box and sleigh bells.
 
+**Play it online:** https://yuletide-showdown.vercel.app
+
 ## Playing
 
-1. Double-click **`Yuletide Showdown.html`**. It opens in your browser; no server or install is needed. Chrome, Edge or Safari all work.
+1. Open **https://yuletide-showdown.vercel.app** in Chrome, Edge or Safari. Or double-click **`Yuletide Showdown.html`** to play from the file; no server or install is needed.
+   - The website and the file each keep their own saved boards and games. To move a board between them, use **Back it up**, then **Saved board → Choose board file…**.
 2. **Teams:** add each team. A couple is one team; a solo player is a team of one.
 3. **Questions:** paste your OpenAI API key, press **Connect**, choose the options (category ideas and topics to avoid are under **More options**), then **Make a list of categories**. You only ever see category names. Edit any of them, or press the dice to roll a new one. Then press **Looks good. Write the clues**. Writing and fact-checking every clue takes a few minutes.
    - Tip: make the board the night before. It's saved in the browser, and **Back it up** saves a copy. That file contains the answers, so don't open it.
@@ -57,6 +60,8 @@ npm test          # game-rule, answer-matching and AI-wrapper tests
 npm run dev       # live-reloading dev server
 npm run build     # builds dist/index.html (single self-contained file)
 ```
+
+Every push to `main` deploys to https://yuletide-showdown.vercel.app automatically (Vercel runs `npm run build` and serves `dist`). To refresh the offline copy too, copy `dist/index.html` over `Yuletide Showdown.html` after building.
 
 - `src/engine/` holds the game rules as a pure, tested state machine. Every action is an event; the state is rebuilt by replaying events, which gives undo and refresh-safety.
 - `src/ai/` contains the OpenAI calls (Structured Outputs), prompts, and the generate → fact-check → fix pipeline.
