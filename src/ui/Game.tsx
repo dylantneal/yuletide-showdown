@@ -1,0 +1,535 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { AiSettings } from '../ai/openai';
+import { replay, teamName, tryApply } from '../engine/engine';
+import type { GameEvent, GameState } from '../engine/types';
+import { money } from '../format';
+import { sfx, stopMusic, stopSpeaking } from '../sound';
+import { downloadJson, type Prefs, type SavedGame } from '../storage';
+import { BoardGrid, GameOver, RoundEnd, TieView } from './BoardViews';
+import { ClueView } from './ClueView';
+import { Modal, Toast } from './common';
+import { Bokeh, Garland, IconBell, IconExpand, IconMenu, IconShrink, IconUndo, Lights, SnowCanvas, type LightMood } from './decor';
+import { enterFullscreen, exitFullscreen, fullscreenSupported, isFullscreen, useFullscreen, useIdleCursor } from './fullscreen';
+import { FinalView } from './FinalView';
+import { animateTag, burstFromTeam, celebrate, floatDelta, goldGlitter, stopCelebrating } from './fx';
+import { RoundIntro } from './RoundIntro';
+
+function isTyping(el: EventTarget | null): boolean {
+  const t = el as HTMLElement | null;
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+}
+
+const NUMBER_WORDS = ['One', 'Two', 'Three'];
+
+function roundLabel(state: GameState): string {
+  const p = state.phase;
+  if (p.kind === 'finalWagers' || p.kind === 'finalClue' || p.kind === 'finalReveal') return 'Final Round';
+  if (p.kind === 'clue' && p.clue.source === 'tiebreaker') return 'Tiebreaker';
+  if (p.kind === 'tie') return 'A tie!';
+  if (p.kind === 'gameOver') return 'Merry Christmas';
+  return `Round ${NUMBER_WORDS[state.roundIndex] ?? state.roundIndex + 1}`;
+}
+
+/** The action Space triggers in the current state, if any. */
+function primaryEvent(state: GameState): GameEvent | null {
+  const p = state.phase;
+  if (p.kind === 'clue' && p.clue.stage === 'reading') return { type: 'OPEN_BUZZERS' };
+  if (p.kind === 'clue' && p.clue.stage === 'done') return { type: 'CONTINUE' };
+  if (p.kind === 'roundEnd') return { type: 'NEXT_ROUND' };
+  return null;
+}
+
+function baseMood(state: GameState): LightMood {
+  const p = state.phase;
+  if (p.kind === 'gameOver') return 'party';
+  if (p.kind === 'clue' && p.clue.isWager && p.clue.stage !== 'done') return 'gold';
+  if (p.kind === 'clue' && p.clue.stage === 'buzzing') return 'chase';
+  if (p.kind === 'finalClue') return 'chase';
+  return 'idle';
+}
+
+function roundIsFresh(state: GameState): boolean {
+  if (state.phase.kind !== 'board') return false;
+  const round = state.board.rounds[state.roundIndex];
+  return !round.categories.some((c) => c.clues.some((q) => state.usedClueIds.includes(q.id)));
+}
+
+export function Game({
+  saved,
+  onChange,
+  onQuit,
+  onNewGame,
+  ai,
+  prefs,
+  onPrefs,
+}: {
+  saved: SavedGame;
+  onChange: (g: SavedGame) => void;
+  onQuit: () => void;
+  onNewGame: () => void;
+  ai: AiSettings | null;
+  prefs: Prefs;
+  onPrefs: (p: Prefs) => void;
+}) {
+  const { state } = useMemo(() => replay(saved.board, saved.config, saved.events), [saved]);
+  const [toast, setToast] = useState<string | null>(null);
+  const [menu, setMenu] = useState<null | 'menu' | 'scores'>(null);
+  const [flash, setFlash] = useState<LightMood | null>(null);
+  const flashTimer = useRef<number | null>(null);
+  const [introDone, setIntroDone] = useState<number[]>([]);
+  const [fillRound, setFillRound] = useState<number | null>(null);
+  const clearToast = useCallback(() => setToast(null), []);
+  const full = useFullscreen();
+  const cursorIdle = useIdleCursor(full);
+  // The host's little buttons fade away while the mouse is still, so the TV shows just the game.
+  const chromeIdle = useIdleCursor(true, 3200);
+  const wasFull = useRef(full);
+
+  // Esc always drops out of full screen, so say how to get back.
+  useEffect(() => {
+    if (wasFull.current && !full) setToast('Left full screen. Press F to go back.');
+    wasFull.current = full;
+  }, [full]);
+
+  const flipFullscreen = useCallback(() => {
+    if (isFullscreen()) {
+      exitFullscreen();
+      return;
+    }
+    void enterFullscreen().then((ok) => {
+      if (!ok) setToast("The browser wouldn't go full screen. Try Ctrl+Cmd+F on a Mac or F11 on Windows.");
+    });
+  }, []);
+
+  const flashLights = useCallback((mood: LightMood, ms: number) => {
+    if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);
+    setFlash(mood);
+    flashTimer.current = window.setTimeout(() => setFlash(null), ms);
+  }, []);
+
+  /** Sounds, lights and confetti for something that just happened. */
+  const react = useCallback(
+    (event: GameEvent, before: GameState, after: GameState) => {
+      const seat = (id: string) => Math.max(0, after.config.teams.findIndex((t) => t.id === id));
+      switch (event.type) {
+        case 'SELECT_CLUE':
+          if (after.phase.kind === 'clue' && after.phase.clue.isWager) {
+            sfx.golden();
+            window.setTimeout(goldGlitter, 250);
+          }
+          break;
+        case 'SET_WAGER':
+        case 'FINAL_WAGER':
+          sfx.lockIn();
+          break;
+        case 'FINAL_RULE':
+          // The right/wrong sting already played when the host ruled; this is the wager coming off the paper.
+          if (event.correct) {
+            sfx.twinkle();
+            flashLights('good', 1600);
+            animateTag(event.teamId, 'bounce');
+            burstFromTeam(event.teamId);
+          } else {
+            sfx.lockIn();
+            flashLights('bad', 1300);
+            animateTag(event.teamId, 'shake');
+          }
+          break;
+        case 'BUZZ':
+          sfx.buzz(seat(event.teamId));
+          animateTag(event.teamId, 'swing');
+          break;
+        case 'RULE': {
+          const teamId = before.phase.kind === 'clue' ? before.phase.clue.answeringTeamId : null;
+          if (event.correct) {
+            sfx.correct();
+            flashLights('good', 1600);
+            if (teamId) {
+              animateTag(teamId, 'bounce');
+              burstFromTeam(teamId);
+            }
+          } else {
+            sfx.wrong();
+            flashLights('bad', 1300);
+            if (teamId) animateTag(teamId, 'shake');
+          }
+          break;
+        }
+        case 'TIME_UP':
+          sfx.timeUp();
+          break;
+        case 'SHOW_ANSWER':
+        case 'FINAL_SHOW_CLUE':
+          sfx.reveal();
+          break;
+      }
+      // Every score change floats up off its tag, so the room sees exactly what happened.
+      for (const t of after.config.teams) {
+        const delta = after.scores[t.id] - before.scores[t.id];
+        if (delta !== 0) window.setTimeout(() => floatDelta(t.id, delta), 140);
+      }
+      if (after.phase.kind === 'gameOver' && before.phase.kind !== 'gameOver') {
+        window.setTimeout(
+          () => {
+            sfx.fanfare();
+            celebrate(9000);
+          },
+          event.type === 'RULE' ? 700 : 150,
+        );
+      }
+    },
+    [flashLights],
+  );
+
+  const dispatch = useCallback(
+    (event: GameEvent): boolean => {
+      const result = tryApply(state, event);
+      if (!result.ok) {
+        setToast(result.error);
+        return false;
+      }
+      onChange({ ...saved, events: [...saved.events, event] });
+      react(event, state, result.state);
+      return true;
+    },
+    [state, saved, onChange, react],
+  );
+
+  const undo = useCallback(() => {
+    if (saved.events.length === 0) return;
+    stopSpeaking();
+    sfx.undo();
+    onChange({ ...saved, events: saved.events.slice(0, -1) });
+    setToast('Undone');
+  }, [saved, onChange]);
+
+  // Leaving the end screen (undo, new game) stops the party.
+  useEffect(() => {
+    if (state.phase.kind !== 'gameOver') stopCelebrating();
+  }, [state.phase.kind]);
+  useEffect(
+    () => () => {
+      stopCelebrating();
+      stopMusic();
+      if (flashTimer.current !== null) window.clearTimeout(flashTimer.current);
+    },
+    [],
+  );
+
+  const fresh = roundIsFresh(state);
+  const showIntro = fresh && !introDone.includes(state.roundIndex);
+
+  // the presents drop in once per round; undoing back to an untouched board doesn't replay it
+  useEffect(() => {
+    if (!fresh) setFillRound(null);
+  }, [fresh]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        if (isTyping(e.target)) return;
+        e.preventDefault();
+        undo();
+        return;
+      }
+      if (menu || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        flipFullscreen();
+        return;
+      }
+      const p = state.phase;
+      if (e.key === ' ') {
+        // A focused button handles Space itself.
+        if ((e.target as HTMLElement)?.tagName === 'BUTTON') return;
+        const ev = primaryEvent(state);
+        if (ev) {
+          e.preventDefault();
+          dispatch(ev);
+        }
+        return;
+      }
+      if (/^[1-9]$/.test(e.key) && p.kind === 'clue' && p.clue.stage === 'buzzing') {
+        const team = state.config.teams[Number(e.key) - 1];
+        if (team && p.clue.eligible.includes(team.id) && !p.clue.lockedOut.includes(team.id)) {
+          e.preventDefault();
+          dispatch({ type: 'BUZZ', teamId: team.id });
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [state, dispatch, undo, menu, flipFullscreen]);
+
+  const p = state.phase;
+  return (
+    <div className={`game phase-${p.kind} ${cursorIdle ? 'hide-cursor' : ''} ${chromeIdle && !menu ? 'chrome-idle' : ''}`}>
+      <Bokeh />
+      <SnowCanvas density={p.kind === 'gameOver' ? 2.6 : 0.7} />
+      <header className="topbar">
+        <div className="brand">Yuletide Showdown</div>
+        <div className="round-label">{roundLabel(state)}</div>
+        <div className="top-actions">
+          <button
+            className="icon-btn"
+            onClick={flipFullscreen}
+            title={full ? 'Leave full screen (F)' : 'Full screen (F)'}
+            aria-label={full ? 'Leave full screen' : 'Full screen'}
+          >
+            {full ? <IconShrink /> : <IconExpand />}
+          </button>
+          <button
+            className="icon-btn"
+            onClick={() => onPrefs({ ...prefs, sound: !prefs.sound })}
+            title={prefs.sound ? 'Mute sounds' : 'Turn sounds on'}
+            aria-label={prefs.sound ? 'Mute sounds' : 'Turn sounds on'}
+          >
+            <IconBell off={!prefs.sound} />
+          </button>
+          <button className="icon-btn" onClick={undo} disabled={saved.events.length === 0} title="Undo (⌘Z / Ctrl+Z)" aria-label="Undo">
+            <IconUndo />
+          </button>
+          <button className="icon-btn" onClick={() => setMenu('menu')} title="Menu" aria-label="Menu">
+            <IconMenu />
+          </button>
+        </div>
+        <Lights mood={flash ?? baseMood(state)} />
+      </header>
+
+      <main className="stage">
+        {p.kind === 'board' && showIntro && (
+          <RoundIntro
+            key={state.roundIndex}
+            state={state}
+            showFullscreenTip={!full && fullscreenSupported()}
+            onDone={() => {
+              setIntroDone((d) => [...d, state.roundIndex]);
+              setFillRound(state.roundIndex);
+            }}
+          />
+        )}
+        {p.kind === 'board' && !showIntro && <BoardGrid state={state} dispatch={dispatch} fill={fresh && fillRound === state.roundIndex} />}
+        {p.kind === 'clue' && (
+          <ClueView key={p.clue.clueId ?? 'tiebreaker'} state={state} clue={p.clue} dispatch={dispatch} ai={ai} autoRead={prefs.autoRead} />
+        )}
+        {p.kind === 'roundEnd' && <RoundEnd state={state} dispatch={dispatch} />}
+        {(p.kind === 'finalWagers' || p.kind === 'finalClue' || p.kind === 'finalReveal') && (
+          <FinalView state={state} phase={p} dispatch={dispatch} ai={ai} autoRead={prefs.autoRead} />
+        )}
+        {p.kind === 'tie' && <TieView state={state} teamIds={p.teamIds} dispatch={dispatch} />}
+        {p.kind === 'gameOver' && <GameOver state={state} winnerIds={p.winnerIds} onNewGame={onNewGame} />}
+      </main>
+
+      <Scoreboard state={state} dispatch={dispatch} />
+
+      <Toast message={toast} onDone={clearToast} />
+
+      {menu === 'menu' && (
+        <Modal title="Menu" onClose={() => setMenu(null)}>
+          <div className="stack">
+            <button className="btn" onClick={() => setMenu('scores')}>
+              Fix a score, or change who picks next
+            </button>
+            {p.kind === 'board' && (
+              <button
+                className="btn"
+                onClick={() => {
+                  if (confirm('End this round now? Any presents left on the board are skipped.')) {
+                    dispatch({ type: 'END_ROUND' });
+                    setMenu(null);
+                  }
+                }}
+              >
+                End this round early
+              </button>
+            )}
+            <div className="menu-row">
+              <label className="check">
+                <input type="checkbox" checked={prefs.sound} onChange={(e) => onPrefs({ ...prefs, sound: e.target.checked })} /> Sounds
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={prefs.volume}
+                disabled={!prefs.sound}
+                aria-label="Volume"
+                onChange={(e) => onPrefs({ ...prefs, volume: Number(e.target.value) })}
+                onPointerUp={() => sfx.correct()}
+              />
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={prefs.autoRead} onChange={(e) => onPrefs({ ...prefs, autoRead: e.target.checked })} /> Read
+              every clue aloud with the computer's voice
+            </label>
+            <button className="btn" onClick={() => downloadJson(`yuletide-board-${saved.board.createdAt.slice(0, 10)}.json`, saved.board)}>
+              Download a backup of this board
+            </button>
+            <button className="btn btn-quiet" onClick={onQuit}>
+              Back to setup (the game stays saved)
+            </button>
+          </div>
+          <ul className="hint shortcuts">
+            <li>
+              <kbd>Space</kbd> next step
+            </li>
+            <li>
+              <kbd>1</kbd>–<kbd>9</kbd> team buzzes in
+            </li>
+            <li>
+              <kbd>R</kbd> read the clue aloud
+            </li>
+            <li>
+              <kbd>F</kbd> full screen
+            </li>
+            <li>
+              <kbd>⌘Z</kbd> undo
+            </li>
+          </ul>
+        </Modal>
+      )}
+
+      {menu === 'scores' && <ScoreFixer state={state} dispatch={dispatch} onClose={() => setMenu(null)} />}
+    </div>
+  );
+}
+
+const TILTS = [-2.2, 1.6, -1.1, 2.3, -1.8, 1.1, -1.5, 2];
+
+function Scoreboard({ state, dispatch }: { state: GameState; dispatch: (e: GameEvent) => boolean }) {
+  const clue = state.phase.kind === 'clue' ? state.phase.clue : null;
+  const buzzing = clue?.stage === 'buzzing';
+  const showControl = state.phase.kind === 'board' || (clue?.source === 'board' && clue.stage !== 'done');
+  const finalists = state.phase.kind === 'finalWagers' ? state.phase.eligible : null;
+  return (
+    <footer className="scoreboard">
+      <Garland />
+      <div className="tags" style={{ gridTemplateColumns: `repeat(${state.config.teams.length}, minmax(0, 1fr))` }}>
+        {state.config.teams.map((t, i) => {
+          const out =
+            (!!clue && (!clue.eligible.includes(t.id) || clue.lockedOut.includes(t.id))) || (!!finalists && !finalists.includes(t.id));
+          const canBuzz = buzzing && !out;
+          const answering = clue?.answeringTeamId === t.id && clue.stage === 'answering';
+          const picking = showControl && state.controlTeamId === t.id;
+          return (
+            <div
+              key={t.id}
+              data-team-tag={t.id}
+              className={`tag-wrap ${out ? 'out' : ''} ${answering ? 'answering' : ''} ${canBuzz ? 'can-buzz' : ''} ${picking ? 'picking' : ''}`}
+              style={{ '--team': t.color, '--tilt': `${TILTS[i % TILTS.length]}deg` } as CSSProperties}
+            >
+              <span className="tag-string" />
+              <div
+                className="tag"
+                onClick={canBuzz ? () => dispatch({ type: 'BUZZ', teamId: t.id }) : undefined}
+                role={canBuzz ? 'button' : undefined}
+                title={canBuzz ? `${t.name} buzzed in (or press ${i + 1})` : undefined}
+              >
+                <span className="tag-hole" />
+                {picking && (
+                  <span className="tag-star" title="Picks the next present">
+                    ★
+                  </span>
+                )}
+                <div className="tag-name">{t.name}</div>
+                <div className="tag-members">{t.members.length > 0 ? t.members.join(' & ') : ' '}</div>
+                <AnimatedMoney className="tag-score" value={state.scores[t.id]} />
+                {canBuzz && <kbd className="tag-key">{i + 1}</kbd>}
+                {answering && <span className="tag-badge">answering</span>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </footer>
+  );
+}
+
+function AnimatedMoney({ value, className }: { value: number; className: string }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    if (start === value) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(value);
+      from.current = value;
+      return;
+    }
+    const t0 = performance.now();
+    const dur = 750;
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - k, 3);
+      setShown(Math.round(start + (value - start) * eased));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      from.current = value;
+      setShown(value);
+    };
+  }, [value]);
+  return <div className={`${className} ${value < 0 ? 'neg' : ''}`}>{money(shown)}</div>;
+}
+
+function ScoreFixer({ state, dispatch, onClose }: { state: GameState; dispatch: (e: GameEvent) => boolean; onClose: () => void }) {
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const canSetControl = state.phase.kind === 'board' || state.phase.kind === 'roundEnd';
+  const apply = (teamId: string, sign: 1 | -1) => {
+    const n = Number((amounts[teamId] ?? '').replace(/[$,\s]/g, ''));
+    if (!Number.isInteger(n) || n <= 0) return;
+    if (dispatch({ type: 'ADJUST_SCORE', teamId, delta: sign * n })) setAmounts({ ...amounts, [teamId]: '' });
+  };
+  return (
+    <Modal title="Fix a score" onClose={onClose} wide>
+      <p className="hint">For mistakes and family rulings. Undo takes back any change.</p>
+      <table className="fix-table">
+        <tbody>
+          {state.config.teams.map((t) => (
+            <tr key={t.id}>
+              <td>
+                <span className="swatch" style={{ background: t.color }} /> {t.name}
+              </td>
+              <td className={`fix-score ${state.scores[t.id] < 0 ? 'neg' : ''}`}>{money(state.scores[t.id])}</td>
+              <td>
+                <input
+                  inputMode="numeric"
+                  placeholder="amount"
+                  value={amounts[t.id] ?? ''}
+                  onChange={(e) => setAmounts({ ...amounts, [t.id]: e.target.value })}
+                />
+              </td>
+              <td className="nowrap">
+                <button className="btn btn-small" onClick={() => apply(t.id, 1)}>
+                  + Add
+                </button>{' '}
+                <button className="btn btn-small" onClick={() => apply(t.id, -1)}>
+                  − Take away
+                </button>
+              </td>
+              <td>
+                {canSetControl && (
+                  <label className="check">
+                    <input
+                      type="radio"
+                      name="control"
+                      checked={state.controlTeamId === t.id}
+                      onChange={() => dispatch({ type: 'SET_CONTROL', teamId: t.id })}
+                    />{' '}
+                    picks next
+                  </label>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!canSetControl && <p className="hint">You can change who picks next once this clue is finished.</p>}
+      <p className="hint">Picking next: {teamName(state, state.controlTeamId)}</p>
+    </Modal>
+  );
+}
