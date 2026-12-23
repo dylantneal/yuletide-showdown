@@ -37,6 +37,8 @@ export interface FinalContent extends ClueContent {
 export interface Board {
   version: 1;
   id: string;
+  /** Set on ready-made boards, e.g. "Deck the Halls". */
+  title?: string;
   createdAt: string;
   /** One round (short game) or two (full game). */
   rounds: BoardRound[];

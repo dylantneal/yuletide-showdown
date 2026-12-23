@@ -1,6 +1,6 @@
 # Yuletide Showdown 🎄
 
-A family Christmas quiz night in the classic answer-and-question format. The AI writes and fact-checks the questions, so even the host doesn't know the answers.
+A family Christmas quiz night in the classic answer-and-question format. The AI writes and fact-checks the questions, so even the host doesn't know the answers. No API key? Pick one of the ready-made boards instead.
 
 The board is a pile of wrapped presents under string lights, the scores hang as gift tags on a garland, and the music is all public-domain carols (Jingle Bells, Deck the Halls, Carol of the Bells) played on synthesised celesta, music box and sleigh bells.
 
@@ -13,7 +13,9 @@ The board is a pile of wrapped presents under string lights, the scores hang as 
 2. **Teams:** add each team. A couple is one team; a solo player is a team of one.
 3. **Questions:** paste your OpenAI API key, press **Connect**, choose the options (category ideas and topics to avoid are under **More options**), then **Make a list of categories**. You only ever see category names. Edit any of them, or press the dice to roll a new one. Then press **Looks good. Write the clues**. Writing and fact-checking every clue takes a few minutes.
    - Tip: make the board the night before. It's saved in the browser, and **Back it up** saves a copy. That file contains the answers, so don't open it.
-   - No key handy? The **Practice** tab has a built-in board for a rehearsal.
+   - No key? The **Ready-made** tab has six boards written and fact-checked ahead of time: four for everyone (**Christmas Classics**, **Deck the Halls**, **Winter Wonderland**, **Home for the Holidays**) and two for kids around 8–12 (**Sleigh Ride**, **North Pole Express**). Each is one round with a Final and a tiebreaker, and the Golden Ornament hides somewhere new each time.
+   - **Mix it up** deals a new board from all of those categories, for everyone or for kids, one round or two. Categories and Finals you haven't played come first, and boards you've played are tagged **Played**, so repeat game nights stay fresh.
+   - New to hosting? Open **How to host** at the top of the setup screen for the one-minute version.
 4. Connect the laptop to the TV and press **Let the games begin**. The game goes full screen by itself, hiding the browser's tabs and address bar, and the mouse pointer hides when you're not moving it.
    - If the TV shows a second desktop rather than a copy of the laptop screen, drag the browser window onto the TV first.
    - Press **F** (or the button at the top right) to go in or out of full screen. **Esc** also leaves full screen; press **F** to get back.
@@ -85,8 +87,9 @@ Every push to `main` deploys to https://yuletide-showdown.vercel.app automatical
 - `src/engine/` holds the game rules as a pure, tested state machine. Every action is an event; the state is rebuilt by replaying events, which gives undo and refresh-safety.
 - `src/ai/` contains the OpenAI calls (Structured Outputs), prompts, and the generate → fact-check → fix pipeline.
 - `src/judge/match.ts` is the offline answer matcher.
+- `src/boards/` holds the ready-made boards (`family.ts`, `kids.ts`; the original practice board is in `src/practiceBoard.ts`) and `pool.ts`, which builds them and deals **Mix it up** boards. `boards.test.ts` checks every clue: five per category plus a spare, no clue that contains its own answer, and no answer repeated within the family or kids collection. Spoilers, obviously.
 - `src/ui/` contains the React screens.
-- `src/phones/` holds phone play: `protocol.ts` decides what phones see (never an answer) and checks everything they send; `link.ts` is the Supabase Realtime channel; `PhoneApp.tsx` is the phone's screen (any URL with `?join=CODE`).
+- `src/phones/` holds phone play: `protocol.ts` decides what phones see (never an answer before the TV reveals it) and checks everything they send; `link.ts` is the Supabase Realtime channel; `PhoneApp.tsx` is the phone's screen (any URL with `?join=CODE`).
 
 Phone play needs a Supabase project. Only its address and public (publishable) key go into the page, at build time:
 

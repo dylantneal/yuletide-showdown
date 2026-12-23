@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AiSettings } from '../ai/openai';
 import { DEFAULT_GEN_OPTIONS, type GenOptions } from '../ai/prompts';
+import { boardPlayed, mergePlayed, mixBoard, playedFrom, READY_BOARDS, readyBoard, type Level } from '../boards';
 import { newId } from '../engine/board';
 import type { Board, GameConfig, Team } from '../engine/types';
 import { DEFAULT_TEAM_NAMES, TEAM_COLORS } from '../format';
@@ -12,7 +13,11 @@ import { AiConnection, BoardMaker } from './BoardMaker';
 import { IconCheck, IconPhone, IconX } from './decor';
 import { JoinStrip, phoneCounts } from './PhoneJoin';
 
-type Source = 'ai' | 'file' | 'practice';
+type Source = 'ai' | 'ready' | 'file';
+
+function isReadyMade(b: Board): boolean {
+  return !!b.title || b.id === PRACTICE_BOARD.id || b.id.startsWith('ready-');
+}
 
 function defaultTeams(): Team[] {
   return [0, 1].map((i) => ({ id: newId('team_'), name: DEFAULT_TEAM_NAMES[i], members: [], color: TEAM_COLORS[i] }));
@@ -21,7 +26,7 @@ function defaultTeams(): Team[] {
 function describeBoard(b: Board): string {
   const rounds = b.rounds.length === 2 ? '2 rounds' : '1 round';
   const made = new Date(b.createdAt);
-  const when = isNaN(made.getTime()) || b.id === PRACTICE_BOARD.id
+  const when = isNaN(made.getTime()) || isReadyMade(b)
     ? ''
     : ` · made ${made.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} at ${made.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
   return `${rounds} + Final${b.tiebreaker ? ' + tiebreaker' : ''}${when}`;
@@ -54,7 +59,13 @@ export function Setup({
   const [gen, setGen] = useState<GenOptions>(saved?.gen ?? DEFAULT_GEN_OPTIONS);
   const [firstPick, setFirstPick] = useState<string>('random');
   const [board, setBoard] = useState<Board | null>(() => storage.board());
-  const [source, setSource] = useState<Source>(board ? 'file' : 'ai');
+  const [source, setSource] = useState<Source>(() =>
+    board ? (isReadyMade(board) ? 'ready' : 'file') : ai.apiKey ? 'ai' : 'ready',
+  );
+  const [played] = useState(() => storage.played());
+  const [mixLevel, setMixLevel] = useState<Level>('family');
+  const [mixRounds, setMixRounds] = useState<1 | 2>(1);
+  const boardIsPlayed = !!board && boardPlayed(board.rounds.flatMap((r) => r.categories.map((c) => c.id)), played);
   const [fileError, setFileError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -98,11 +109,15 @@ export function Setup({
       firstPick !== 'random' && cleanTeams.some((t) => t.id === firstPick)
         ? firstPick
         : cleanTeams[Math.floor(Math.random() * cleanTeams.length)].id;
+    // Remember the ready-made categories, so "Mix it up" deals fresh ones next time.
+    storage.setPlayed(mergePlayed(storage.played(), playedFrom(board, READY_BOARDS)));
     onStart(board, { teams: cleanTeams, buzzSeconds, finalSeconds, firstTeamId: first });
   }
 
   return (
     <div className="setup">
+      <HostGuide open={!saved} />
+
       <section className="card paper">
         <h2>
           <span className="step">1</span> Who's playing?
@@ -183,11 +198,11 @@ export function Setup({
           <button className={source === 'ai' ? 'active' : ''} onClick={() => setSource('ai')}>
             New board
           </button>
+          <button className={source === 'ready' ? 'active' : ''} onClick={() => setSource('ready')}>
+            Ready-made
+          </button>
           <button className={source === 'file' ? 'active' : ''} onClick={() => setSource('file')}>
             Saved board
-          </button>
-          <button className={source === 'practice' ? 'active' : ''} onClick={() => setSource('practice')}>
-            Practice
           </button>
         </div>
 
@@ -197,8 +212,14 @@ export function Setup({
               <span className="ready-check">
                 <IconCheck size={16} />
               </span>
-              <b>{board.id === PRACTICE_BOARD.id ? 'Practice board ready' : 'Board wrapped and ready'}</b>
+              <b>{board.title ? `${board.title} is ready` : 'Board wrapped and ready'}</b>
               <span className="board-ready-desc">{describeBoard(board)}</span>
+              {board.title && (
+                <span className="board-ready-cats">
+                  {board.rounds.map((r) => r.categories.map((c) => c.title).join(' · ')).join(' / ')}
+                </span>
+              )}
+              {boardIsPlayed && <span className="board-played-note">You've played most of these before. Mix it up for fresh ones?</span>}
             </span>
             <span className="row">
               <button className="btn btn-small" onClick={() => downloadJson(`yuletide-board-${board.createdAt.slice(0, 10)}.json`, board)}>
@@ -256,12 +277,47 @@ export function Setup({
           </div>
         )}
 
-        {source === 'practice' && (
+        {source === 'ready' && (
           <div>
-            <p className="hint">A short built-in board for a rehearsal. No API key needed.</p>
-            <button className="btn" onClick={() => chooseBoard(structuredClone(PRACTICE_BOARD))}>
-              Use the practice board
-            </button>
+            <p className="hint">
+              Written and fact-checked ahead of time, so no API key is needed. Each is one round with a Final and a tiebreaker. You only
+              see the category names here; the answers stay hidden.
+            </p>
+            <div className="ready-grid">
+              {READY_BOARDS.map((b) => {
+                const chosen = !!board?.id.startsWith(`ready-${b.key}-`);
+                return (
+                  <button key={b.key} className={`ready-board${chosen ? ' on' : ''}`} onClick={() => chooseBoard(readyBoard(b))}>
+                    <span className="ready-board-head">
+                      <b className="ready-board-title">{b.title}</b>
+                      {b.level === 'kids' && <span className="ready-tag kids">Kids 8–12</span>}
+                      {boardPlayed(b.categories.map((c) => c.id), played) && <span className="ready-tag played">Played</span>}
+                    </span>
+                    <span className="ready-board-blurb">{b.blurb}</span>
+                    <span className="ready-board-cats">{b.categories.map((c) => c.title).join(' · ')}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mix-row">
+              <span className="mix-label">
+                <b>Mix it up</b>
+                <span className="hint">Deals a new board from all the categories above, ones you haven't played first.</span>
+              </span>
+              <span className="mix-controls">
+                <select value={mixLevel} onChange={(e) => setMixLevel(e.target.value as Level)} aria-label="Who's playing">
+                  <option value="family">For everyone</option>
+                  <option value="kids">For kids 8–12</option>
+                </select>
+                <select value={mixRounds} onChange={(e) => setMixRounds(Number(e.target.value) as 1 | 2)} aria-label="How long">
+                  <option value={1}>1 round</option>
+                  <option value={2}>2 rounds (a longer game)</option>
+                </select>
+                <button className="btn" onClick={() => chooseBoard(mixBoard(READY_BOARDS, { level: mixLevel, rounds: mixRounds, played }))}>
+                  Shuffle me a board
+                </button>
+              </span>
+            </div>
           </div>
         )}
       </section>
@@ -348,5 +404,40 @@ export function Setup({
         {problems.length > 0 && <span className="hint">{problems.join(' ')}</span>}
       </div>
     </div>
+  );
+}
+
+/** A one-minute guide for whoever runs the laptop. Open on the first visit. */
+function HostGuide({ open }: { open: boolean }) {
+  return (
+    <details className="card paper rules host-guide" open={open}>
+      <summary>
+        <h2>
+          <span className="step">★</span> How to host
+        </h2>
+        <span className="rules-summary">A one-minute guide for whoever runs the laptop</span>
+        <span className="rules-chevron" aria-hidden="true" />
+      </summary>
+      <ol className="host-steps">
+        <li>
+          <b>Before the fun starts:</b> add the teams, choose the questions, and plug the laptop into the TV.
+        </li>
+        <li>
+          <b>Phones are buzzers:</b> players scan the code in step 1 and tap their team. A team without a phone can slap the table
+          instead; press its number key.
+        </li>
+        <li>
+          <b>Each clue:</b> the team with the ★ picks a present on its phone, or you click it. Read the clue out loud, then press{' '}
+          <kbd>Space</kbd> to open the buzzers. Or press <kbd>R</kbd>: the computer reads it and opens them itself.
+        </li>
+        <li>
+          <b>Answers:</b> an answer typed on a phone appears on the TV and is checked for you. For a spoken answer, type what you heard.
+          Press <kbd>Enter</kbd> to confirm. Nobody sees the answer first, so the host can play too.
+        </li>
+        <li>
+          <b>Oops?</b> <kbd>⌘Z</kbd> or <kbd>Ctrl+Z</kbd> undoes anything, even scores. <kbd>F</kbd> switches full screen on and off.
+        </li>
+      </ol>
+    </details>
   );
 }

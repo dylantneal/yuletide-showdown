@@ -138,6 +138,7 @@ export function validateBoard(data: unknown): Board {
   return {
     version: 1,
     id: isStr(b.id) ? b.id : newId('board_'),
+    title: isStr(b.title) && b.title.trim() ? b.title : undefined,
     createdAt: isStr(b.createdAt) ? b.createdAt : new Date().toISOString(),
     rounds,
     final: checkFinal(b.final, 'Final'),

@@ -5,6 +5,7 @@ import type { GenOptions } from './ai/prompts';
 import { DEFAULT_GEN_OPTIONS } from './ai/prompts';
 import { validateBoard } from './engine/board';
 import type { Board, GameConfig, GameEvent, Team } from './engine/types';
+import type { Played } from './boards';
 import { makeRoomCode, normalizeCode, type PhoneInbox } from './phones/protocol';
 
 const KEYS = {
@@ -15,6 +16,7 @@ const KEYS = {
   setup: 'yuletide.setup',
   prefs: 'yuletide.prefs',
   room: 'yuletide.room',
+  played: 'yuletide.played',
 };
 
 export interface SavedGame {
@@ -107,6 +109,16 @@ export const storage = {
     return s ? { ...s, gen: { ...DEFAULT_GEN_OPTIONS, ...s.gen } } : null;
   },
   setSetup: (s: SetupPrefs) => write(KEYS.setup, s),
+
+  /** Ready-made categories and Finals already played in this browser. */
+  played: (): Played => {
+    const p = read<Partial<Played>>(KEYS.played);
+    return {
+      categories: Array.isArray(p?.categories) ? p.categories.filter((x) => typeof x === 'string') : [],
+      finals: Array.isArray(p?.finals) ? p.finals.filter((x) => typeof x === 'string') : [],
+    };
+  },
+  setPlayed: (p: Played) => write(KEYS.played, p),
 
   prefs: (): Prefs => {
     const p = { sound: true, autoRead: false, volume: 0.8, fullscreen: true, phones: true, ...read<Partial<Prefs>>(KEYS.prefs) };

@@ -18,6 +18,7 @@ function category(id: string, title: string, rows: Row[], spare?: Row): BoardCat
 export const PRACTICE_BOARD: Board = {
   version: 1,
   id: 'practice-board',
+  title: 'Christmas Classics',
   createdAt: '2026-12-22T12:00:00.000Z',
   audience: 'family',
   rounds: [
@@ -96,6 +97,11 @@ export const PRACTICE_BOARD: Board = {
             ['All I Want for Christmas'],
             'She co-wrote it with Walter Afanasieff.',
           ],
+        ], [
+          'Bob Hope and Marilyn Maxwell introduced this song about busy city sidewalks in the 1951 film “The Lemon Drop Kid.”',
+          'Silver Bells',
+          [],
+          'Its writers first called it “Tinkle Bells,” until one of their wives pointed out the problem.',
         ]),
         category('p-world', 'Christmas Around the World', [
           [
@@ -128,6 +134,11 @@ export const PRACTICE_BOARD: Board = {
             [],
             'Naughty children may find a rotten potato in the shoe they leave on the windowsill.',
           ],
+        ], [
+          'In this country, Christmas Eve supper, called Wigilia, traditionally begins when the first star appears in the sky.',
+          'Poland',
+          [],
+          'Many families set an extra place at the table for an unexpected guest.',
         ]),
         category(
           'p-santa',
@@ -202,6 +213,11 @@ export const PRACTICE_BOARD: Board = {
             ['Christstollen', 'Dresden stollen'],
             'Dresden’s festival parades a giant stollen weighing several tonnes.',
           ],
+        ], [
+          'In “A Christmas Carol,” Scrooge sends the Cratchit family a prize one of these birds, “twice the size of Tiny Tim.”',
+          'A turkey',
+          ['Turkey', 'Prize turkey'],
+          'Roast turkey is the centerpiece of Christmas dinner in Britain and many American homes.',
         ]),
         category('p-winter', 'Snow Business', [
           [
@@ -234,6 +250,11 @@ export const PRACTICE_BOARD: Board = {
             ['Polar vortex'],
             'The polar vortex is always there; it makes news when it weakens and spills cold air south.',
           ],
+        ], [
+          'Wilson Bentley of Vermont, the first person to photograph a single snowflake, in 1885, earned this nickname.',
+          'Snowflake Bentley',
+          ['Snowflake', 'The Snowflake Man'],
+          'He photographed more than 5,000 snowflakes and never found two alike.',
         ]),
       ],
       wagerClueIds: ['p-santa-3'],
