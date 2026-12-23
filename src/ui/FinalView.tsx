@@ -142,6 +142,7 @@ function FinalTurn({
         revealed={false}
         prompt={`What did ${name} write?`}
         initialGiven={phoneAnswer}
+        autoCheck
         title={
           phoneAnswer ? (
             <>

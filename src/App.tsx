@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AiSettings } from './ai/openai';
 import { replay } from './engine/engine';
 import { PHONES_AVAILABLE } from './phones/link';
-import { LOBBY } from './phones/protocol';
+import type { Team } from './engine/types';
+import { lobbyView } from './phones/protocol';
 import { useHostRoom } from './phones/useHostRoom';
 import { setSoundEnabled, setVolume } from './sound';
 import { storage, type Prefs, type SavedGame } from './storage';
@@ -34,10 +35,13 @@ export function App() {
   const [roomCode] = useState(storage.roomCode);
   const room = useHostRoom(PHONES_AVAILABLE && prefs.phones, roomCode);
   const inGame = screen === 'game' && !!game;
+  // On the setup screen, phones can already pick from the teams being typed in.
+  const [setupTeams, setSetupTeams] = useState<Team[]>(() => storage.setup()?.teams ?? []);
+  const onTeams = useCallback((teams: Team[]) => setSetupTeams(teams), []);
   const publish = room?.publish;
   useEffect(() => {
-    if (publish && !inGame) publish(LOBBY);
-  }, [publish, inGame]);
+    if (publish && !inGame) publish(lobbyView(setupTeams));
+  }, [publish, inGame, setupTeams]);
 
   useEffect(() => setSoundEnabled(prefs.sound), [prefs.sound]);
   useEffect(() => setVolume(prefs.volume), [prefs.volume]);
@@ -120,6 +124,8 @@ export function App() {
         prefs={prefs}
         onPrefs={updatePrefs}
         hasGameInProgress={inProgress}
+        room={room}
+        onTeams={onTeams}
         onStart={(board, config) => {
           updateGame({ board, config, events: [] });
           openGame();

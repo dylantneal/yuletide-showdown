@@ -1,14 +1,36 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { writeReplacementClue } from '../ai/generate';
 import type { AiSettings } from '../ai/openai';
 import { findBoardClue, teamName, wagerLimits } from '../engine/engine';
 import type { ActiveClue, GameEvent, GameState } from '../engine/types';
 import { money, signedMoney } from '../format';
+import type { BuzzTime, TypedAnswer } from '../phones/protocol';
 import { speak, stopSpeaking } from '../sound';
 import { Countdown, Modal, WagerInput } from './common';
 import { GoldenOrnament, Holly, IconFlag, IconGift, IconSpeaker, Rays } from './decor';
 import { zoomFromTile } from './fx';
 import { JudgePanel } from './JudgePanel';
+
+const secs = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
+
+/** "0.42 s · 0.09 s ahead of Team Frosty", for the team that won the buzz race on a phone. */
+function raceNote(race: BuzzTime[] | null | undefined, teamId: string, name: (id: string) => string): ReactNode {
+  const first = race?.[0];
+  if (!race || !first || first.teamId !== teamId || first.ms === null) return null;
+  const second = race[1];
+  const gap = second && second.ms !== null ? second.ms - first.ms : null;
+  return (
+    <span className="race-note">
+      <b>{secs(first.ms)}</b>
+      {gap !== null && second && (
+        <>
+          {' '}
+          · {gap < 10 ? 'a whisker' : secs(gap)} ahead of {name(second.teamId)}
+        </>
+      )}
+    </span>
+  );
+}
 
 export function ClueView({
   state,
@@ -16,12 +38,18 @@ export function ClueView({
   dispatch,
   ai,
   autoRead,
+  race,
+  typed,
 }: {
   state: GameState;
   clue: ActiveClue;
-  dispatch: (e: GameEvent) => boolean;
+  dispatch: (e: GameEvent, quiet?: boolean) => boolean;
   ai: AiSettings | null;
   autoRead: boolean;
+  /** How quickly the phones buzzed in this race, quickest first. */
+  race?: BuzzTime[] | null;
+  /** An answer the answering team typed on a phone. */
+  typed?: TypedAnswer | null;
 }) {
   const [problemOpen, setProblemOpen] = useState(false);
   const zoomRef = useRef<HTMLDivElement>(null);
@@ -30,8 +58,16 @@ export function ClueView({
 
   useLayoutEffect(() => zoomFromTile(zoomRef.current), []);
 
+  // When the computer finishes reading the clue, the buzzers open by themselves, like on the show.
+  const dispatchRef = useRef(dispatch);
+  dispatchRef.current = dispatch;
+  const readAloud = (opensBuzzers: boolean) =>
+    speak(clue.content.clue, opensBuzzers ? () => window.setTimeout(() => dispatchRef.current({ type: 'OPEN_BUZZERS' }, true), 250) : undefined);
+  const readRef = useRef(readAloud);
+  readRef.current = readAloud;
+
   useEffect(() => {
-    if (autoRead && clue.stage === 'reading') speak(clue.content.clue);
+    if (autoRead && clue.stage === 'reading') readRef.current(true);
   }, [autoRead, clue.stage, clue.content.clue]);
   useEffect(() => () => stopSpeaking(), []);
 
@@ -41,11 +77,11 @@ export function ClueView({
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
       if (e.metaKey || e.ctrlKey || e.altKey || problemOpen) return;
-      if (e.key.toLowerCase() === 'r' && clue.stage !== 'wager') speak(clue.content.clue);
+      if (e.key.toLowerCase() === 'r' && clue.stage !== 'wager') readRef.current(clue.stage === 'reading');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [clue.stage, clue.content.clue, problemOpen]);
+  }, [clue.stage, problemOpen]);
 
   if (clue.stage === 'wager') {
     const teamId = clue.eligible[0];
@@ -106,8 +142,8 @@ export function ClueView({
             </button>
             <button
               className="icon-btn icon-btn-lg"
-              onClick={() => speak(clue.content.clue)}
-              title="Read it aloud (R)"
+              onClick={() => readAloud(true)}
+              title="Read it aloud (R). The buzzers open when it's done."
               aria-label="Read it aloud"
             >
               <IconSpeaker size={22} />
@@ -154,6 +190,8 @@ export function ClueView({
         {clue.stage === 'answering' && clue.answeringTeamId && (
           <JudgePanel
             key={`${clue.answeringTeamId}-${clue.attempts.length}-${clue.content.clue}`}
+            badge={raceNote(race, clue.answeringTeamId, name)}
+            remoteGiven={typed && typed.teamId === clue.answeringTeamId ? typed : undefined}
             teamName={name(clue.answeringTeamId)}
             teamColor={color(clue.answeringTeamId)}
             category={clue.categoryTitle}

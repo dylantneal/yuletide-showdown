@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import type { Award } from '../awards';
 import { isLastRound, leaders, teamName } from '../engine/engine';
 import type { GameEvent, GameState } from '../engine/types';
 import { money } from '../format';
@@ -13,10 +14,24 @@ function listNames(names: string[]): string {
 
 const PAPERS = ['paper-red', 'paper-green', 'paper-candy', 'paper-plaid', 'paper-gold', 'paper-ice'];
 
-export function BoardGrid({ state, dispatch, fill }: { state: GameState; dispatch: (e: GameEvent) => boolean; fill: boolean }) {
+export function BoardGrid({
+  state,
+  dispatch,
+  fill,
+  remotePick,
+  onRemotePickDone,
+}: {
+  state: GameState;
+  dispatch: (e: GameEvent) => boolean;
+  fill: boolean;
+  /** A present the picking team chose on a phone. */
+  remotePick?: { clueId: string; nonce: number } | null;
+  onRemotePickDone?: () => void;
+}) {
   const round = state.board.rounds[state.roundIndex];
   const rows = Math.max(...round.categories.map((c) => c.clues.length));
   const opening = useRef(false);
+  const gridRef = useRef<HTMLDivElement>(null);
   const picker = state.config.teams.find((t) => t.id === state.controlTeamId);
 
   // Presents drop in one by one, in a random order, when a round begins.
@@ -54,9 +69,25 @@ export function BoardGrid({ state, dispatch, fill }: { state: GameState; dispatc
     );
   }
 
+  // A phone picked a present: give everyone a beat to see which one, then unwrap it just like a click.
+  const openRef = useRef(open);
+  openRef.current = open;
+  useEffect(() => {
+    if (!remotePick) return;
+    const t = window.setTimeout(() => {
+      const el = gridRef.current?.querySelector<HTMLElement>(`[data-clue-id="${CSS.escape(remotePick.clueId)}"]`);
+      onRemotePickDone?.();
+      if (el) {
+        el.classList.add('chosen');
+        window.setTimeout(() => el.isConnected && openRef.current(el, remotePick.clueId), 420);
+      }
+    }, 380);
+    return () => window.clearTimeout(t);
+  }, [remotePick, onRemotePickDone]);
+
   return (
     <div className="board-wrap">
-      <div className="board" style={{ gridTemplateColumns: `repeat(${round.categories.length}, minmax(0, 1fr))` }}>
+      <div className="board" ref={gridRef} style={{ gridTemplateColumns: `repeat(${round.categories.length}, minmax(0, 1fr))` }}>
         {round.categories.map((c, col) => (
           <div key={c.id} className={`board-cat ${fill ? 'fill' : ''}`} style={{ '--fill-delay': `${col * 70}ms` } as CSSProperties}>
             <span>{c.title}</span>
@@ -72,6 +103,7 @@ export function BoardGrid({ state, dispatch, fill }: { state: GameState; dispatc
             return (
               <button
                 key={q.id}
+                data-clue-id={q.id}
                 className={`tile present ${paper} ${fill ? 'fill' : ''}`}
                 style={
                   {
@@ -189,7 +221,17 @@ export function TieView({ state, teamIds, dispatch }: { state: GameState; teamId
   );
 }
 
-export function GameOver({ state, winnerIds, onNewGame }: { state: GameState; winnerIds: string[]; onNewGame: () => void }) {
+export function GameOver({
+  state,
+  winnerIds,
+  awards = [],
+  onNewGame,
+}: {
+  state: GameState;
+  winnerIds: string[];
+  awards?: Award[];
+  onNewGame: () => void;
+}) {
   const names = winnerIds.map((id) => teamName(state, id));
   const members = winnerIds.flatMap((id) => state.config.teams.find((t) => t.id === id)?.members ?? []);
   return (
@@ -203,6 +245,23 @@ export function GameOver({ state, winnerIds, onNewGame }: { state: GameState; wi
         {members.length > 0 && <p className="members">Merry Christmas, {listNames(members)}!</p>}
         <Standings state={state} />
         {leaders(state).length > 1 && winnerIds.length === 1 && <p className="hint">Won it on the tiebreaker.</p>}
+        {awards.length > 0 && (
+          <ul className="awards" aria-label="Awards">
+            {awards.map((a, i) => (
+              <li key={a.id} className="award" style={{ '--i': i } as CSSProperties}>
+                <span className="award-title">{a.title}</span>
+                <span className="award-who">
+                  {a.teamIds.map((id) => (
+                    <b key={id} className="team-pill" style={{ '--team': state.config.teams.find((t) => t.id === id)?.color } as CSSProperties}>
+                      {teamName(state, id)}
+                    </b>
+                  ))}
+                </span>
+                <span className="award-detail">{a.detail}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <button className="btn btn-gold btn-big" onClick={onNewGame}>
           Play again
         </button>

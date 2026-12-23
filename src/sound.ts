@@ -590,11 +590,16 @@ function pickVoice(): SpeechSynthesisVoice | undefined {
   return [...voices].sort((a, b) => score(b) - score(a))[0];
 }
 
-/** Reads text aloud with the nicest English voice this computer has. */
-export function speak(text: string) {
+// Each reading gets a number, so only the latest one can say it finished.
+let reading = 0;
+
+/** Reads text aloud with the nicest English voice this computer has. `onDone` runs if it reads to the end. */
+export function speak(text: string, onDone?: () => void) {
+  const mine = ++reading;
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
+    if (onDone) u.onend = () => mine === reading && onDone();
     const voice = pickVoice();
     if (voice) {
       u.voice = voice;
@@ -609,6 +614,7 @@ export function speak(text: string) {
 }
 
 export function stopSpeaking() {
+  reading++;
   try {
     window.speechSynthesis.cancel();
   } catch {

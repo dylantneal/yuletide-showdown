@@ -25,11 +25,11 @@ The board is a pile of wrapped presents under string lights, the scores hang as 
 
 | Step | What happens |
 |---|---|
-| Pick | The team with the ★ on its tag chooses a category and value. Click that present. |
-| Read | Someone reads the clue aloud (or press the speaker button, or **R**). Then press **Space** to open the buzzers. |
-| Buzz | Players slap the table or shout before the string of bulbs goes dark. Click the team that was first, or press its number (1, 2, 3…). Each team rings its own bell. |
-| Answer | Type what they said and press **Enter**. The app checks it without showing the answer, then **Enter** again confirms. Right answers win the value and take control. Wrong answers lose the value, and the other teams can buzz in. |
-| Reveal | The answer and a fun fact appear. Press **Space** to go back to the presents. |
+| Pick | The team with the ★ on its tag chooses a category and value. Click that present, or the team taps it on a phone. |
+| Read | Someone reads the clue aloud, then presses **Space** to open the buzzers. Or let the computer read it (the speaker button, or **R**): the buzzers open by themselves when it finishes. |
+| Buzz | Players tap their phones, or slap the table and shout before the string of bulbs goes dark. For table slaps, click the team that was first, or press its number (1, 2, 3…). Each team rings its own bell. |
+| Answer | The team says its answer out loud or types it on a phone. If they said it, type it in and press **Enter**. The app checks it without showing the answer; **Enter** again confirms. Right answers win the value and take control. Wrong answers lose the value, and the other teams can buzz in. |
+| Reveal | The answer and a fun fact appear on the TV and every phone. Press **Space** to go back to the presents, or the team in control picks the next one on its phone. |
 
 - **Golden Ornament** (hidden on 1 clue in round 1 and 2 in round 2): only the team that found it plays. They wager from $5 up to their score, or up to the round's top value if that's higher.
 - **Round 2:** values double, and the lowest-scoring team picks first.
@@ -38,15 +38,19 @@ The board is a pile of wrapped presents under string lights, the scores hang as 
   2. Press **Reveal the Final clue**, read it out and start the clock. Teams type their answer on a phone, or write it under their wager.
   3. Teams are revealed from lowest score to highest. Rule each answer right or wrong, then enter the wager, and their score moves. Answers and wagers sent from phones are already filled in; for paper, type in what they wrote.
 - **Ties:** play the tiebreaker clue, or share the win.
+- **The end:** the winners get confetti, and the TV hands out awards: quickest on the buzzer, most right answers, Golden touch and bravest Final wager.
 
 ### Phones as buzzers
 
 Players can buzz in from their own phones. There's no app to install.
 
-- Before Round One the TV shows a QR code and a four-letter room code. Each player scans it (or goes to **yuletide-showdown.vercel.app** and types the code) and taps their team. A little phone appears on each team's tag once someone has joined.
-- When you press **Space** to open the buzzers, the ornament on every phone lights up, and the first tap to reach the TV wins. Tapping before the lights come on locks that phone out for a moment.
-- The team that finds a **Golden Ornament** types its wager on a phone.
-- In the **Final**, teams lock in a secret wager and type their answer on a phone (see above).
+- Players can join while you're still on the setup screen: the **Who's playing?** card shows a QR code and a four-letter room code, and the teams appear on the phones as you type them. Each player scans the code (or goes to **yuletide-showdown.vercel.app** and types the code) and taps their team. The TV plays a sleigh bell for each new phone, and a little phone appears by the team's name.
+- Before Round One the TV shows the code again, big, with a one-line how-to. When every team has a phone, the button says **Everyone's in**.
+- When the buzzers open, the ornament on every phone lights up. Each phone measures how quickly its player tapped, and the TV waits a quarter of a second after the first buzz so a slower connection doesn't cost anyone: the quickest reaction wins. The TV and phones show the time, e.g. "0.42 s · 0.09 s ahead of Team Jingle". Tapping before the lights come on freezes that phone for a quarter of a second.
+- The team in control picks the next present on its phone. The team that buzzed in can type its answer there; the TV fills it in and checks it, and the host just confirms.
+- Phones show the answer and fun fact after each clue, and pop up "+$400" when the team's score changes.
+- The team that finds a **Golden Ornament** locks in its wager on a phone, with one-tap amounts (the minimum, half, or all in).
+- In the **Final**, teams lock in a secret wager and type their answer on a phone (see above). The TV checks each phone answer as it's revealed.
 - Number keys and clicking a tag still work at the same time, so a player without a phone can still slap the table.
 - Latecomers: the phone button at the top of the TV shows the code again. Its dot is green when the phones are connected.
 - To play without phones, untick **Players can buzz in from their phones** under **House rules** (or in **Menu**).

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { encode } from 'uqr';
 import type { Team } from '../engine/types';
 import { joinSite, joinUrl, shortSite } from '../phones/protocol';
 import type { HostRoom } from '../phones/useHostRoom';
+import { sfx } from '../sound';
 import { IconPhone, StarTopper } from './decor';
 
 /** A QR code drawn as one SVG path (ink on paper, so any phone camera reads it). */
@@ -71,6 +72,34 @@ export function JoinedTeams({ room, teams }: { room: HostRoom; teams: Team[] }) 
   );
 }
 
+/** A sleigh bell each time another phone joins a team. */
+function useJoinJingle(room: HostRoom) {
+  const joined = room.players.filter((p) => p.teamId).length;
+  const before = useRef(joined);
+  useEffect(() => {
+    if (joined > before.current) sfx.twinkle();
+    before.current = joined;
+  }, [joined]);
+}
+
+/** A small version for the setup screen, so people can grab their phones while the host gets ready. */
+export function JoinStrip({ room }: { room: HostRoom }) {
+  useJoinJingle(room);
+  const site = joinSite(window.location);
+  return (
+    <div className="join-strip">
+      <Qr text={joinUrl(room.code, window.location)} className="join-strip-qr" />
+      <div className="join-strip-text">
+        <b>Phones can join now.</b>
+        <span>
+          Scan, or go to <b className="nowrap">{shortSite(site)}</b> and enter <b className="join-strip-code">{room.code}</b>
+        </span>
+        <RoomStatus room={room} />
+      </div>
+    </div>
+  );
+}
+
 export function RoomStatus({ room }: { room: HostRoom }) {
   if (room.status === 'live') return null;
   return (
@@ -80,6 +109,9 @@ export function RoomStatus({ room }: { room: HostRoom }) {
 
 /** Before Round One: everyone grabs a phone. Number keys on the computer still work too. */
 export function PhoneLobby({ room, teams, onDone }: { room: HostRoom; teams: Team[]; onDone: () => void }) {
+  useJoinJingle(room);
+  const counts = phoneCounts(room);
+  const everyone = teams.length > 0 && teams.every((t) => counts[t.id]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -101,8 +133,11 @@ export function PhoneLobby({ room, teams, onDone }: { room: HostRoom; teams: Tea
       <JoinCard room={room} />
       <JoinedTeams room={room} teams={teams} />
       <RoomStatus room={room} />
-      <button className="btn btn-gold btn-big" autoFocus onClick={onDone}>
-        Let's play
+      <p className="lobby-how">
+        When the buzzers open, the ornament on your phone lights up: <b>tap it</b>. Too soon and it freezes for a moment.
+      </p>
+      <button className={`btn btn-gold btn-big ${everyone ? 'ready-pulse' : ''}`} autoFocus onClick={onDone}>
+        {everyone ? "Everyone's in. Let's play!" : "Let's play"}
       </button>
     </div>
   );

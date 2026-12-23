@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { judgeResponse, NO_AI_JUDGE, type JudgeResult } from '../ai/judge';
 import type { AiSettings } from '../ai/openai';
 import { IconCheck, IconX } from './decor';
@@ -22,6 +22,9 @@ export function JudgePanel({
   hint,
   title,
   initialGiven,
+  autoCheck = false,
+  remoteGiven,
+  badge,
 }: {
   teamName: string;
   teamColor?: string;
@@ -40,40 +43,70 @@ export function JudgePanel({
   title?: ReactNode;
   /** Starts filled in (an answer sent from a phone). */
   initialGiven?: string;
+  /** Check the starting answer straight away. */
+  autoCheck?: boolean;
+  /** An answer the team typed on a phone just now: it goes in the box and gets checked. */
+  remoteGiven?: { id: string; text: string };
+  /** A little extra by the title (how quickly they buzzed). */
+  badge?: ReactNode;
 }) {
   const [given, setGiven] = useState(initialGiven ?? '');
   const [checkedText, setCheckedText] = useState('');
   const [result, setResult] = useState<JudgeResult | null>(null);
   const [checking, setChecking] = useState(false);
+  const [fromPhone, setFromPhone] = useState(!!initialGiven);
   const requestId = useRef(0);
 
   const suggestion = result && result.verdict !== 'unknown' && checkedText === given ? result.verdict : null;
 
-  async function check() {
-    const text = given.trim();
-    if (!text || checking) return;
-    if (suggestion) {
+  /** Enter checks the answer, and a second Enter confirms the verdict. A phone's answer is only ever checked. */
+  async function check(text = given, fresh = false) {
+    const clean = text.trim();
+    if (!clean) return;
+    if (!fresh && suggestion) {
       onRule(suggestion === 'correct');
       return;
     }
+    if (!fresh && checking) return;
     const id = ++requestId.current;
     setChecking(true);
     setResult(null);
-    const r = await judgeResponse(ai, { category, clue, response, alternates, given: text });
+    const r = await judgeResponse(ai, { category, clue, response, alternates, given: clean });
     if (id !== requestId.current) return;
     setChecking(false);
-    setCheckedText(given);
+    setCheckedText(text);
     setResult(r);
   }
+  const checkRef = useRef(check);
+  checkRef.current = check;
+
+  // An answer from a phone checks itself, so the host only has to confirm.
+  useEffect(() => {
+    if (autoCheck && initialGiven) void checkRef.current(initialGiven, true);
+  }, [autoCheck, initialGiven]);
+  const remoteId = remoteGiven?.id;
+  const remoteText = remoteGiven?.text;
+  useEffect(() => {
+    if (!remoteId || !remoteText) return;
+    setGiven(remoteText);
+    setFromPhone(true);
+    void checkRef.current(remoteText, true);
+  }, [remoteId, remoteText]);
 
   return (
     <div className="judge" style={{ '--team': teamColor } as CSSProperties}>
       <div className="judge-title">
-        {title ?? (
-          <>
-            <b>{teamName}</b>, go ahead
-          </>
-        )}
+        {title ??
+          (fromPhone ? (
+            <>
+              <b>{teamName}</b> answered
+            </>
+          ) : (
+            <>
+              <b>{teamName}</b>, go ahead
+            </>
+          ))}
+        {badge}
       </div>
       <form
         className="judge-form"
@@ -84,6 +117,7 @@ export function JudgePanel({
       >
         <input
           autoFocus
+          className={fromPhone && given ? 'from-phone' : undefined}
           value={given}
           onChange={(e) => setGiven(e.target.value)}
           placeholder={prompt}

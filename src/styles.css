@@ -1658,6 +1658,8 @@ input[type='range'] {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  /* if a long clue doesn't fit, scroll from its first line rather than cutting it off */
+  justify-content: safe center;
   text-align: center;
   gap: 1.1rem;
   overflow: auto;
@@ -2958,7 +2960,7 @@ input[type='range'] {
   display: block;
 }
 .join-qr {
-  width: clamp(170px, 16vw, 290px);
+  width: clamp(150px, min(16vw, 25vh), 290px);
   height: auto;
   border-radius: 6px;
 }
@@ -3567,4 +3569,599 @@ input[type='range'] {
 }
 .phone-standings b {
   font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================
+   Smoother play: phones pick, type and race; awards at the end
+   ============================================================ */
+
+/* ---------------- on the TV ---------------- */
+
+/* The present a team chose on its phone hops and glows, then unwraps like a click. */
+.tile.present.chosen {
+  z-index: 2;
+  box-shadow:
+    0 0 0 4px var(--gold),
+    0 0 36px rgba(244, 196, 81, 0.75),
+    0 9px 16px rgba(0, 0, 0, 0.42);
+}
+.tile.present.chosen:not(.opening) {
+  animation: chosen-hop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes chosen-hop {
+  45% {
+    transform: translateY(-12px) scale(1.08) rotate(-2deg);
+  }
+  100% {
+    transform: translateY(-5px) scale(1.04);
+  }
+}
+
+/* "0.42 s · 0.09 s ahead of Team Jingle" beside who's answering */
+.race-note {
+  display: inline-block;
+  margin-left: 0.7rem;
+  font: 500 1rem var(--round);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.judge-title .race-note b {
+  display: inline;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--gold-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* An answer typed on a phone looks like a note passed to the host. */
+.judge-form input.from-phone {
+  font: 400 1.6rem/1.2 var(--display);
+  letter-spacing: 0.01em;
+  color: var(--cranberry);
+  background: var(--grain-soft), linear-gradient(180deg, var(--paper-1), var(--paper-2));
+  box-shadow: inset 0 0 0 3px var(--team, var(--gold));
+}
+
+.lobby-how {
+  max-width: 64ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: clamp(0.95rem, 1.2vw, 1.2rem);
+  text-wrap: balance;
+}
+.lobby-how b {
+  color: var(--gold-soft);
+}
+.btn.ready-pulse {
+  animation: ready-pulse 1.5s ease-in-out infinite;
+}
+@keyframes ready-pulse {
+  50% {
+    filter: brightness(1.12) drop-shadow(0 0 16px rgba(244, 196, 81, 0.85));
+    scale: 1.04;
+  }
+}
+
+/* Players can join from the setup screen while the host types in the teams. */
+.join-strip {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 0.7rem 1rem 0.7rem 0.7rem;
+  border-radius: 14px;
+  background: rgba(29, 122, 78, 0.06);
+  border: 1.5px dashed rgba(29, 122, 78, 0.45);
+}
+.join-strip-qr {
+  flex: none;
+  width: 96px;
+  height: auto;
+  border-radius: 4px;
+}
+.join-strip-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 0;
+  color: var(--ink-soft);
+  text-align: left;
+}
+.join-strip-text > b {
+  font-size: 1.05rem;
+  color: var(--pine-deep);
+}
+.join-strip-code {
+  font: 700 1.1rem var(--round);
+  letter-spacing: 0.14em;
+  color: var(--holly);
+}
+.join-strip .hint {
+  margin: 0;
+  color: var(--ink-soft);
+  text-align: left;
+}
+.team-name-wrap {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.team-name-wrap .team-name {
+  display: block;
+  width: 100%;
+}
+.paper .team-name-wrap:has(.team-phones) input.team-name:not([type='checkbox']) {
+  padding-right: 3.3rem;
+}
+.team-phones {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  translate: 0 -50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(29, 122, 78, 0.13);
+  color: var(--pine);
+  font: 700 0.8rem/1.2 var(--round);
+  pointer-events: none;
+  animation: chip-in 0.4s both;
+}
+
+/* End-of-game awards */
+.awards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+  max-width: min(1400px, 100%);
+  margin: 0.2rem 0;
+  padding: 0;
+  list-style: none;
+}
+.award {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 10rem;
+  padding: 0.6rem 1rem 0.65rem;
+  border-radius: 14px;
+  background: rgba(5, 13, 21, 0.55);
+  border: 1.5px solid rgba(244, 196, 81, 0.45);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  animation: chip-in 0.5s both;
+  animation-delay: calc(var(--i) * 140ms + 700ms);
+}
+.award-title {
+  font: 600 0.78rem var(--round);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+}
+.award-who {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem;
+}
+.award-detail {
+  font: italic 500 0.95rem var(--serif);
+  color: var(--muted);
+}
+
+/* ---------------- on a phone ---------------- */
+
+.phone-tag {
+  position: relative;
+}
+/* "+$400" pops out under the team's tag and drifts up into the score. */
+.score-pop {
+  position: absolute;
+  top: calc(100% + 0.2rem);
+  right: 0.3rem;
+  font: 700 1.6rem var(--round);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+  pointer-events: none;
+  rotate: 1.5deg;
+  animation: score-pop 1.8s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.score-pop.up {
+  color: #7befaa;
+}
+.score-pop.down {
+  color: #ff9a9a;
+}
+@keyframes score-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.6);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(6px) scale(1.2);
+  }
+  28% {
+    transform: translateY(6px) scale(1);
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.9);
+  }
+}
+.phone-kicker {
+  margin: 0;
+  font: 400 2.3rem/1.05 var(--display);
+  color: var(--gold-soft);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+}
+.phone-team-name {
+  display: inline-block;
+  padding: 0 0.5em 0.05em;
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--paper-1);
+  box-shadow: inset 0 0 0 3px var(--team);
+}
+.phone-howto {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  width: min(100%, 400px);
+  padding: 0.9rem 1.1rem;
+  border-radius: 14px;
+  background: rgba(255, 248, 236, 0.07);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 248, 236, 0.12);
+  text-align: left;
+}
+.phone-howto p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.98rem;
+  line-height: 1.4;
+}
+.phone-howto b {
+  color: var(--gold-soft);
+}
+
+/* the answer (and its fun fact), and the answer a team typed */
+.phone-answer-card,
+.typed-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  width: min(100%, 400px);
+  padding: 1rem 1.1rem 1.05rem;
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--grain-soft), linear-gradient(180deg, var(--paper-1), var(--paper-2));
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+  rotate: -0.8deg;
+  animation: fade-up 0.45s ease both;
+}
+.phone-answer-label {
+  font: 600 0.75rem var(--round);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cranberry);
+}
+.phone-answer-text,
+.typed-text {
+  font: 400 1.75rem/1.15 var(--display);
+  color: var(--pine-deep);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.typed-text {
+  color: var(--cranberry);
+}
+.typed-answer .phone-note {
+  color: var(--ink-soft);
+}
+.phone-fun-fact {
+  margin-top: 0.3rem;
+  font: italic 500 0.98rem/1.4 var(--serif);
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+.phone-fun-fact svg.icon {
+  display: inline-block;
+  margin-right: 0.2em;
+  vertical-align: -2px;
+  color: var(--holly);
+}
+.clue-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+}
+.race-line {
+  margin: 0;
+  font: 600 1.05rem var(--round);
+  color: var(--gold-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* choosing a present on the phone */
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+}
+.clue-done .pick {
+  margin-top: 0.6rem;
+}
+.pick-board {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(100%, 440px);
+}
+.pick-cat {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.45rem 0.5rem 0.5rem;
+  border-radius: 12px;
+  background: rgba(255, 248, 236, 0.06);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 248, 236, 0.1);
+}
+.pick-title {
+  padding-left: 0.2rem;
+  font: 600 0.92rem/1.2 var(--round);
+  color: var(--cream);
+  text-align: left;
+}
+.pick-cells {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+.pick-cell {
+  min-height: 2.8rem;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  color: #fff6e0;
+  background:
+    linear-gradient(90deg, transparent 46%, rgba(244, 196, 81, 0.55) 46% 54%, transparent 54%),
+    linear-gradient(180deg, #d23a46, #a3172a);
+  box-shadow:
+    inset 0 -4px 0 rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 3px 8px rgba(0, 0, 0, 0.35);
+  font: 700 1rem var(--round);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 0.1s,
+    opacity 0.2s,
+    filter 0.2s;
+}
+.pick-cell:nth-child(even) {
+  background:
+    linear-gradient(90deg, transparent 46%, rgba(244, 196, 81, 0.55) 46% 54%, transparent 54%),
+    linear-gradient(180deg, #26905c, #146240);
+}
+.pick-cell:active:not(:disabled) {
+  transform: scale(0.93);
+}
+.pick-cell:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.pick-cell:disabled:empty {
+  opacity: 1;
+  background: rgba(255, 248, 236, 0.04);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 248, 236, 0.08);
+}
+.pick-cell.picked {
+  opacity: 1;
+  filter: brightness(1.2);
+  box-shadow:
+    0 0 0 3px var(--gold),
+    0 0 22px rgba(244, 196, 81, 0.8);
+  animation: chosen-hop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+/* this team buzzed in */
+.answering {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  width: min(100%, 420px);
+}
+.answering-star {
+  font-size: 4.2rem;
+  line-height: 1;
+  color: var(--gold);
+  text-shadow: 0 0 30px rgba(244, 196, 81, 0.75);
+  animation: answer-star 1.6s ease-in-out infinite alternate;
+}
+@keyframes answer-star {
+  from {
+    scale: 0.92;
+    rotate: -8deg;
+  }
+  to {
+    scale: 1.08;
+    rotate: 8deg;
+  }
+}
+.answer-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.7rem;
+  width: 100%;
+}
+.answer-form input {
+  width: 100%;
+  padding: 0.75rem 0.9rem;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--paper-1);
+  font: 600 1.3rem var(--round);
+  text-align: center;
+}
+.answer-form input::placeholder {
+  color: #a8987f;
+}
+.answer-form input:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(244, 196, 81, 0.35);
+}
+
+/* one-tap wager amounts */
+.quick-amounts {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.45rem;
+  width: 100%;
+}
+.quick-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+  padding: 0.5rem 0.3rem 0.45rem;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: #fffdf8;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.quick-amount b {
+  font: 700 0.95rem var(--round);
+}
+.quick-amount span {
+  font: 600 0.85rem var(--round);
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.quick-amount.on {
+  border-color: var(--gold-deep);
+  background: #fff3cf;
+  box-shadow: 0 0 0 3px rgba(244, 196, 81, 0.4);
+}
+
+.phone-awards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(100%, 400px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.phone-awards li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(255, 248, 236, 0.06);
+  box-shadow: inset 0 0 0 1.5px rgba(244, 196, 81, 0.3);
+  color: var(--muted);
+  text-align: left;
+}
+.phone-awards li.mine {
+  background: rgba(244, 196, 81, 0.14);
+  box-shadow: inset 0 0 0 2px var(--gold);
+  color: var(--cream);
+}
+.phone-award-title {
+  font: 600 0.75rem var(--round);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile.present.chosen:not(.opening),
+  .pick-cell.picked,
+  .btn.ready-pulse,
+  .answering-star,
+  .score-pop {
+    animation: none;
+  }
+}
+
+/* A TV that's only 720 to 800 pixels tall: keep the lobby clear of the scoreboard. */
+@media (max-height: 800px) {
+  .phone-lobby {
+    gap: 0.7rem;
+    padding-top: 0.25rem;
+  }
+  .phone-lobby .join-qr {
+    width: clamp(140px, 24vh, 290px);
+  }
+  .phone-lobby .join-code {
+    font-size: clamp(2.6rem, 9vh, 5.2rem);
+  }
+}
+@media (max-height: 760px) {
+  .phone-lobby > .star-topper {
+    display: none;
+  }
+}
+
+/* On a short screen the judging panel leaves the clue little room while a team answers. */
+@media (max-height: 800px) {
+  .stage-answering .clue-text {
+    font-size: clamp(1.2rem, min(3.6vw, 4.6vh), 3.8rem);
+    line-height: 1.16;
+  }
+  .stage-answering .clue-text.long {
+    font-size: clamp(1.1rem, min(2.9vw, 3.8vh), 2.6rem);
+  }
+  .judge {
+    gap: 0.45rem;
+    padding: 0.65rem 1rem 0.75rem;
+  }
+}
+
+/* Short screens: the end screen (now with awards) and the Final's answer reveal need to fit above the scoreboard. */
+@media (max-height: 800px) {
+  .game-over-content {
+    gap: 0.45rem;
+  }
+  .game-over-content > .star-topper {
+    width: 68px;
+    height: 68px;
+  }
+  .game-over-content h1 {
+    font-size: clamp(2.4rem, 10vh, 5.5rem);
+  }
+  .clue-body.compact {
+    gap: 0.45rem;
+  }
+  .clue-body.compact .answer-text {
+    font-size: clamp(1.8rem, min(5vw, 7.5vh), 5.6rem);
+  }
+  .clue-body.compact .fun-fact {
+    margin-top: 0;
+    padding: 0.3rem 0.8rem;
+  }
 }

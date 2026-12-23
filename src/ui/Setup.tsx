@@ -1,14 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AiSettings } from '../ai/openai';
 import { DEFAULT_GEN_OPTIONS, type GenOptions } from '../ai/prompts';
 import { newId } from '../engine/board';
 import type { Board, GameConfig, Team } from '../engine/types';
 import { DEFAULT_TEAM_NAMES, TEAM_COLORS } from '../format';
 import { PHONES_AVAILABLE } from '../phones/link';
+import type { HostRoom } from '../phones/useHostRoom';
 import { PRACTICE_BOARD } from '../practiceBoard';
 import { downloadJson, readBoardFile, storage, type Prefs } from '../storage';
 import { AiConnection, BoardMaker } from './BoardMaker';
-import { IconCheck, IconX } from './decor';
+import { IconCheck, IconPhone, IconX } from './decor';
+import { JoinStrip, phoneCounts } from './PhoneJoin';
 
 type Source = 'ai' | 'file' | 'practice';
 
@@ -32,6 +34,8 @@ export function Setup({
   onPrefs,
   hasGameInProgress,
   onStart,
+  room = null,
+  onTeams,
 }: {
   ai: AiSettings;
   onAi: (s: AiSettings) => void;
@@ -39,6 +43,9 @@ export function Setup({
   onPrefs: (p: Prefs) => void;
   hasGameInProgress: boolean;
   onStart: (board: Board, config: GameConfig) => void;
+  /** The phones' room, so players can join and pick a team before the game starts. */
+  room?: HostRoom | null;
+  onTeams?: (teams: Team[]) => void;
 }) {
   const saved = storage.setup();
   const [teams, setTeams] = useState<Team[]>(saved?.teams?.length ? saved.teams : defaultTeams());
@@ -50,6 +57,10 @@ export function Setup({
   const [source, setSource] = useState<Source>(board ? 'file' : 'ai');
   const [fileError, setFileError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+
+  // Phones that have joined see the teams as they're typed in.
+  useEffect(() => onTeams?.(teams), [teams, onTeams]);
+  const phones = phoneCounts(room);
 
   function persist(patch: Partial<{ teams: Team[]; buzzSeconds: number; finalSeconds: number; gen: GenOptions }>) {
     storage.setSetup({ teams, buzzSeconds, finalSeconds, gen, ...patch });
@@ -115,12 +126,20 @@ export function Setup({
                   </option>
                 ))}
               </select>
-              <input
-                className="team-name"
-                value={t.name}
-                placeholder="Team name"
-                onChange={(e) => updateTeams(teams.map((x) => (x.id === t.id ? { ...x, name: e.target.value } : x)))}
-              />
+              <span className="team-name-wrap">
+                <input
+                  className="team-name"
+                  value={t.name}
+                  placeholder="Team name"
+                  onChange={(e) => updateTeams(teams.map((x) => (x.id === t.id ? { ...x, name: e.target.value } : x)))}
+                />
+                {!!phones[t.id] && (
+                  <span className="team-phones" title={`${phones[t.id]} phone${phones[t.id] > 1 ? 's' : ''} joined`}>
+                    <IconPhone size={13} />
+                    {phones[t.id]}
+                  </span>
+                )}
+              </span>
               <input
                 className="team-members"
                 value={t.members.join(', ')}
@@ -153,6 +172,7 @@ export function Setup({
             + Add a team
           </button>
         )}
+        {room && <JoinStrip room={room} />}
       </section>
 
       <section className="card paper">

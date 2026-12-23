@@ -134,7 +134,8 @@ export type GameEvent =
   | { type: 'SELECT_CLUE'; clueId: string }
   | { type: 'SET_WAGER'; amount: number }
   | { type: 'OPEN_BUZZERS' }
-  | { type: 'BUZZ'; teamId: string }
+  /** `ms`: how quickly a phone buzzed after its ornament lit up (phones only; used for the awards). */
+  | { type: 'BUZZ'; teamId: string; ms?: number }
   | { type: 'RULE'; correct: boolean }
   | { type: 'TIME_UP' }
   | { type: 'SHOW_ANSWER' }
