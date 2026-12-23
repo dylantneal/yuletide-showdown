@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { AiSettings } from './ai/openai';
 import { replay } from './engine/engine';
+import { PHONES_AVAILABLE } from './phones/link';
+import { LOBBY } from './phones/protocol';
+import { useHostRoom } from './phones/useHostRoom';
 import { setSoundEnabled, setVolume } from './sound';
 import { storage, type Prefs, type SavedGame } from './storage';
 import { Bokeh, Hills, Lights, SnowCanvas } from './ui/decor';
@@ -27,6 +30,14 @@ export function App() {
   const [game, setGame] = useState<SavedGame | null>(() => storage.game());
   // After a refresh mid-game, go straight back to the game.
   const [screen, setScreen] = useState<'setup' | 'game'>(() => (game && !isFinished(game) ? 'game' : 'setup'));
+  // Phones join this TV's room; it stays open from setup through the game.
+  const [roomCode] = useState(storage.roomCode);
+  const room = useHostRoom(PHONES_AVAILABLE && prefs.phones, roomCode);
+  const inGame = screen === 'game' && !!game;
+  const publish = room?.publish;
+  useEffect(() => {
+    if (publish && !inGame) publish(LOBBY);
+  }, [publish, inGame]);
 
   useEffect(() => setSoundEnabled(prefs.sound), [prefs.sound]);
   useEffect(() => setVolume(prefs.volume), [prefs.volume]);
@@ -69,6 +80,7 @@ export function App() {
         ai={ai.apiKey && ai.model ? ai : null}
         prefs={prefs}
         onPrefs={updatePrefs}
+        room={room}
       />
     );
   }

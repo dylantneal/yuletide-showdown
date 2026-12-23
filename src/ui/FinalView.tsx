@@ -3,9 +3,10 @@ import type { AiSettings } from '../ai/openai';
 import { teamName } from '../engine/engine';
 import type { GameEvent, GameState, Phase } from '../engine/types';
 import { money, signedMoney } from '../format';
+import type { PhoneInbox } from '../phones/protocol';
 import { finalTimeUp, sfx, speak, startFinalMusic, stopMusic, stopSpeaking } from '../sound';
 import { Countdown, WagerInput } from './common';
-import { IconGift, IconPencil, IconSpeaker, StarTopper } from './decor';
+import { IconCheck, IconGift, IconPencil, IconSpeaker, StarTopper } from './decor';
 import { JudgePanel } from './JudgePanel';
 
 type FinalPhase = Extract<Phase, { kind: 'finalWagers' | 'finalClue' | 'finalReveal' }>;
@@ -21,20 +22,27 @@ export function FinalView({
   dispatch,
   ai,
   autoRead,
+  inbox,
+  phones,
 }: {
   state: GameState;
   phase: FinalPhase;
   dispatch: (e: GameEvent) => boolean;
   ai: AiSettings | null;
   autoRead: boolean;
+  /** Wagers and answers sent from phones. */
+  inbox: PhoneInbox;
+  /** Phone play is on. */
+  phones: boolean;
 }) {
   const final = state.board.final;
   const name = (id: string) => teamName(state, id);
   const color = (id: string) => state.config.teams.find((t) => t.id === id)?.color;
 
-  if (phase.kind === 'finalWagers') return <FinalWagers state={state} phase={phase} dispatch={dispatch} />;
+  if (phase.kind === 'finalWagers') return <FinalWagers state={state} phase={phase} dispatch={dispatch} inbox={inbox} phones={phones} />;
 
-  if (phase.kind === 'finalClue') return <FinalClue state={state} dispatch={dispatch} autoRead={autoRead} />;
+  if (phase.kind === 'finalClue')
+    return <FinalClue state={state} dispatch={dispatch} autoRead={autoRead} eligible={phase.eligible} inbox={inbox} phones={phones} />;
 
   // Reveal, lowest score first.
   const current = phase.order[phase.index];
@@ -78,7 +86,17 @@ export function FinalView({
         })}
       </div>
       <div className="clue-controls">
-        {!allDone && <FinalTurn key={current} state={state} teamId={current} dispatch={dispatch} ai={ai} />}
+        {!allDone && (
+          <FinalTurn
+            key={current}
+            state={state}
+            teamId={current}
+            dispatch={dispatch}
+            ai={ai}
+            phoneAnswer={inbox.answers[current]?.text}
+            phoneWager={inbox.wagers[current]?.amount}
+          />
+        )}
         {allDone && (
           <button className="btn btn-gold btn-big" autoFocus onClick={() => dispatch({ type: 'FINISH_GAME' })}>
             And the winner is…
@@ -89,17 +107,21 @@ export function FinalView({
   );
 }
 
-/** One team's reveal: judge what they wrote, then type in the wager from their paper. */
+/** One team's reveal: judge what they wrote, then type in the wager from their paper (or their phone filled both in). */
 function FinalTurn({
   state,
   teamId,
   dispatch,
   ai,
+  phoneAnswer,
+  phoneWager,
 }: {
   state: GameState;
   teamId: string;
   dispatch: (e: GameEvent) => boolean;
   ai: AiSettings | null;
+  phoneAnswer?: string;
+  phoneWager?: number;
 }) {
   const [ruling, setRuling] = useState<boolean | null>(null);
   const final = state.board.final;
@@ -119,10 +141,17 @@ function FinalTurn({
         ai={ai}
         revealed={false}
         prompt={`What did ${name} write?`}
+        initialGiven={phoneAnswer}
         title={
-          <>
-            <b>{name}</b>, show us your answer
-          </>
+          phoneAnswer ? (
+            <>
+              <b>{name}</b> answered
+            </>
+          ) : (
+            <>
+              <b>{name}</b>, show us your answer
+            </>
+          )
         }
         onRule={(correct) => {
           if (correct) sfx.correct();
@@ -138,15 +167,16 @@ function FinalTurn({
       <div className="judge-title">
         {ruling ? (
           <>
-            ✓ <b>{name}</b> got it! What did they wager?
+            ✓ <b>{name}</b> got it! {phoneWager === undefined ? 'What did they wager?' : 'They wagered…'}
           </>
         ) : (
           <>
-            ✗ <b>{name}</b> missed it. What did they wager?
+            ✗ <b>{name}</b> missed it. {phoneWager === undefined ? 'What did they wager?' : 'They wagered…'}
           </>
         )}
       </div>
       <WagerInput
+        initial={phoneWager}
         min={0}
         max={max}
         buttonLabel={ruling ? 'Add it on' : 'Take it off'}
@@ -165,10 +195,14 @@ function FinalWagers({
   state,
   phase,
   dispatch,
+  inbox,
+  phones,
 }: {
   state: GameState;
   phase: Extract<Phase, { kind: 'finalWagers' }>;
   dispatch: (e: GameEvent) => boolean;
+  inbox: PhoneInbox;
+  phones: boolean;
 }) {
   const sittingOut = state.config.teams.filter((t) => !phase.eligible.includes(t.id));
   useEffect(() => sfx.finalIntro(), []);
@@ -177,16 +211,22 @@ function FinalWagers({
       <StarTopper size={64} />
       <div className="kicker">The Final Round</div>
       <div className="felt-banner">{state.board.final.category}</div>
-      <p className="lede">Write your wager on paper, and keep it secret.</p>
+      <p className="lede">{phones ? 'Lock in a secret wager on your phone, or on paper.' : 'Write your wager on paper, and keep it secret.'}</p>
       <div className="row center wrap">
         {phase.eligible.map((id) => {
           const team = state.config.teams.find((t) => t.id === id);
           return (
             <div key={id} className="wager-slip" style={{ '--team': team?.color } as CSSProperties}>
               <b>{teamName(state, id)}</b>
-              <span>
-                <IconPencil size={14} /> $0 to {money(state.scores[id])}
-              </span>
+              {inbox.wagers[id] ? (
+                <span className="slip-locked">
+                  <IconCheck size={15} /> Locked in
+                </span>
+              ) : (
+                <span>
+                  <IconPencil size={14} /> $0 to {money(state.scores[id])}
+                </span>
+              )}
             </div>
           );
         })}
@@ -205,7 +245,21 @@ function FinalWagers({
   );
 }
 
-function FinalClue({ state, dispatch, autoRead }: { state: GameState; dispatch: (e: GameEvent) => boolean; autoRead: boolean }) {
+function FinalClue({
+  state,
+  dispatch,
+  autoRead,
+  eligible,
+  inbox,
+  phones,
+}: {
+  state: GameState;
+  dispatch: (e: GameEvent) => boolean;
+  autoRead: boolean;
+  eligible: string[];
+  inbox: PhoneInbox;
+  phones: boolean;
+}) {
   const final = state.board.final;
   const seconds = state.config.finalSeconds;
   const [timerStarted, setTimerStarted] = useState(false);
@@ -258,7 +312,21 @@ function FinalClue({ state, dispatch, autoRead }: { state: GameState; dispatch: 
             Pens down: reveal the answers
           </button>
         </div>
-        {!timeUp && <p className="hint">Write your answer under your wager.</p>}
+        {phones && (
+          <div className="final-ticks">
+            {eligible.map((id) => {
+              const team = state.config.teams.find((t) => t.id === id);
+              const done = !!inbox.answers[id];
+              return (
+                <span key={id} className={`final-tick ${done ? 'done' : ''}`} style={{ '--team': team?.color } as CSSProperties}>
+                  {done && <IconCheck size={15} />}
+                  {team?.name}
+                </span>
+              );
+            })}
+          </div>
+        )}
+        {!timeUp && <p className="hint">{phones ? 'Answer on your phone, or under your wager on paper.' : 'Write your answer under your wager.'}</p>}
       </div>
     </div>
   );

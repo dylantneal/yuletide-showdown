@@ -4,14 +4,18 @@ import { replay, teamName, tryApply } from '../engine/engine';
 import type { GameEvent, GameState } from '../engine/types';
 import { money } from '../format';
 import { sfx, stopMusic, stopSpeaking } from '../sound';
+import { PHONES_AVAILABLE } from '../phones/link';
+import { EMPTY_INBOX, handlePhoneMessage, phoneView } from '../phones/protocol';
+import type { HostRoom } from '../phones/useHostRoom';
 import { downloadJson, type Prefs, type SavedGame } from '../storage';
 import { BoardGrid, GameOver, RoundEnd, TieView } from './BoardViews';
 import { ClueView } from './ClueView';
 import { Modal, Toast } from './common';
-import { Bokeh, Garland, IconBell, IconExpand, IconMenu, IconShrink, IconUndo, Lights, SnowCanvas, type LightMood } from './decor';
+import { Bokeh, Garland, IconBell, IconExpand, IconMenu, IconPhone, IconShrink, IconUndo, Lights, SnowCanvas, type LightMood } from './decor';
 import { enterFullscreen, exitFullscreen, fullscreenSupported, isFullscreen, useFullscreen, useIdleCursor } from './fullscreen';
 import { FinalView } from './FinalView';
 import { animateTag, burstFromTeam, celebrate, floatDelta, goldGlitter, stopCelebrating } from './fx';
+import { JoinCard, JoinedTeams, PhoneLobby, RoomStatus, phoneCounts } from './PhoneJoin';
 import { RoundIntro } from './RoundIntro';
 
 function isTyping(el: EventTarget | null): boolean {
@@ -62,6 +66,7 @@ export function Game({
   ai,
   prefs,
   onPrefs,
+  room,
 }: {
   saved: SavedGame;
   onChange: (g: SavedGame) => void;
@@ -70,10 +75,13 @@ export function Game({
   ai: AiSettings | null;
   prefs: Prefs;
   onPrefs: (p: Prefs) => void;
+  /** The phones' room, when phone play is on. */
+  room: HostRoom | null;
 }) {
   const { state } = useMemo(() => replay(saved.board, saved.config, saved.events), [saved]);
   const [toast, setToast] = useState<string | null>(null);
-  const [menu, setMenu] = useState<null | 'menu' | 'scores'>(null);
+  const [menu, setMenu] = useState<null | 'menu' | 'scores' | 'phones'>(null);
+  const [lobbyDone, setLobbyDone] = useState(false);
   const [flash, setFlash] = useState<LightMood | null>(null);
   const flashTimer = useRef<number | null>(null);
   const [introDone, setIntroDone] = useState<number[]>([]);
@@ -181,27 +189,61 @@ export function Game({
     [flashLights],
   );
 
+  // The latest game, even in the moment between a change and the redraw it
+  // causes, so two things arriving at once (two phones buzzing) can't both act
+  // on the same moment.
+  const live = useRef({ saved, state });
+  if (live.current.saved !== saved) live.current = { saved, state };
+
+  const commit = useCallback(
+    (next: SavedGame, nextState: GameState) => {
+      live.current = { saved: next, state: nextState };
+      onChange(next);
+    },
+    [onChange],
+  );
+
   const dispatch = useCallback(
-    (event: GameEvent): boolean => {
-      const result = tryApply(state, event);
+    (event: GameEvent, quiet = false): boolean => {
+      const { saved: s, state: before } = live.current;
+      const result = tryApply(before, event);
       if (!result.ok) {
-        setToast(result.error);
+        if (!quiet) setToast(result.error);
         return false;
       }
-      onChange({ ...saved, events: [...saved.events, event] });
-      react(event, state, result.state);
+      commit({ ...s, events: [...s.events, event] }, result.state);
+      react(event, before, result.state);
       return true;
     },
-    [state, saved, onChange, react],
+    [commit, react],
   );
 
   const undo = useCallback(() => {
-    if (saved.events.length === 0) return;
+    const s = live.current.saved;
+    if (s.events.length === 0) return;
     stopSpeaking();
     sfx.undo();
-    onChange({ ...saved, events: saved.events.slice(0, -1) });
+    const next = { ...s, events: s.events.slice(0, -1) };
+    commit(next, replay(next.board, next.config, next.events).state);
     setToast('Undone');
-  }, [saved, onChange]);
+  }, [commit]);
+
+  // Phones: tell them what's happening, and take their buzzes, wagers and answers.
+  const publish = room?.publish;
+  const listen = room?.listen;
+  useEffect(() => {
+    publish?.(phoneView(state, saved.inbox));
+  }, [publish, state, saved.inbox]);
+  useEffect(
+    () =>
+      listen?.((msg) => {
+        const { saved: s, state: now } = live.current;
+        const out = handlePhoneMessage(now, s.inbox ?? EMPTY_INBOX, msg);
+        if (out.inbox) commit({ ...s, inbox: out.inbox }, now);
+        if (out.event) dispatch(out.event, true);
+      }),
+    [listen, commit, dispatch],
+  );
 
   // Leaving the end screen (undo, new game) stops the party.
   useEffect(() => {
@@ -218,6 +260,8 @@ export function Game({
 
   const fresh = roundIsFresh(state);
   const showIntro = fresh && !introDone.includes(state.roundIndex);
+  // Before the very first clue, a moment for everyone to join on their phones.
+  const showLobby = !!room && !lobbyDone && saved.events.length === 0;
 
   // the presents drop in once per round; undoing back to an untouched board doesn't replay it
   useEffect(() => {
@@ -270,6 +314,16 @@ export function Game({
         <div className="brand">Yuletide Showdown</div>
         <div className="round-label">{roundLabel(state)}</div>
         <div className="top-actions">
+          {room && (
+            <button
+              className={`icon-btn phone-btn ${room.status}`}
+              onClick={() => setMenu('phones')}
+              title={`Join on a phone (room ${room.code})`}
+              aria-label="Join on a phone"
+            >
+              <IconPhone />
+            </button>
+          )}
           <button
             className="icon-btn"
             onClick={flipFullscreen}
@@ -297,7 +351,10 @@ export function Game({
       </header>
 
       <main className="stage">
-        {p.kind === 'board' && showIntro && (
+        {p.kind === 'board' && showLobby && room && (
+          <PhoneLobby room={room} teams={state.config.teams} onDone={() => setLobbyDone(true)} />
+        )}
+        {p.kind === 'board' && !showLobby && showIntro && (
           <RoundIntro
             key={state.roundIndex}
             state={state}
@@ -308,19 +365,27 @@ export function Game({
             }}
           />
         )}
-        {p.kind === 'board' && !showIntro && <BoardGrid state={state} dispatch={dispatch} fill={fresh && fillRound === state.roundIndex} />}
+        {p.kind === 'board' && !showLobby && !showIntro && <BoardGrid state={state} dispatch={dispatch} fill={fresh && fillRound === state.roundIndex} />}
         {p.kind === 'clue' && (
           <ClueView key={p.clue.clueId ?? 'tiebreaker'} state={state} clue={p.clue} dispatch={dispatch} ai={ai} autoRead={prefs.autoRead} />
         )}
         {p.kind === 'roundEnd' && <RoundEnd state={state} dispatch={dispatch} />}
         {(p.kind === 'finalWagers' || p.kind === 'finalClue' || p.kind === 'finalReveal') && (
-          <FinalView state={state} phase={p} dispatch={dispatch} ai={ai} autoRead={prefs.autoRead} />
+          <FinalView
+            state={state}
+            phase={p}
+            dispatch={dispatch}
+            ai={ai}
+            autoRead={prefs.autoRead}
+            inbox={saved.inbox ?? EMPTY_INBOX}
+            phones={!!room}
+          />
         )}
         {p.kind === 'tie' && <TieView state={state} teamIds={p.teamIds} dispatch={dispatch} />}
         {p.kind === 'gameOver' && <GameOver state={state} winnerIds={p.winnerIds} onNewGame={onNewGame} />}
       </main>
 
-      <Scoreboard state={state} dispatch={dispatch} />
+      <Scoreboard state={state} dispatch={dispatch} phones={room ? phoneCounts(room) : null} />
 
       <Toast message={toast} onDone={clearToast} />
 
@@ -363,6 +428,12 @@ export function Game({
               <input type="checkbox" checked={prefs.autoRead} onChange={(e) => onPrefs({ ...prefs, autoRead: e.target.checked })} /> Read
               every clue aloud with the computer's voice
             </label>
+            {PHONES_AVAILABLE && (
+              <label className="check">
+                <input type="checkbox" checked={prefs.phones} onChange={(e) => onPrefs({ ...prefs, phones: e.target.checked })} /> Players
+                can buzz in from their phones
+              </label>
+            )}
             <button className="btn" onClick={() => downloadJson(`yuletide-board-${saved.board.createdAt.slice(0, 10)}.json`, saved.board)}>
               Download a backup of this board
             </button>
@@ -391,13 +462,30 @@ export function Game({
       )}
 
       {menu === 'scores' && <ScoreFixer state={state} dispatch={dispatch} onClose={() => setMenu(null)} />}
+
+      {menu === 'phones' && room && (
+        <Modal title="Join on a phone" onClose={() => setMenu(null)}>
+          <JoinCard room={room} />
+          <JoinedTeams room={room} teams={state.config.teams} />
+          <RoomStatus room={room} />
+        </Modal>
+      )}
     </div>
   );
 }
 
 const TILTS = [-2.2, 1.6, -1.1, 2.3, -1.8, 1.1, -1.5, 2];
 
-function Scoreboard({ state, dispatch }: { state: GameState; dispatch: (e: GameEvent) => boolean }) {
+function Scoreboard({
+  state,
+  dispatch,
+  phones,
+}: {
+  state: GameState;
+  dispatch: (e: GameEvent) => boolean;
+  /** Phones joined, per team. */
+  phones: Record<string, number> | null;
+}) {
   const clue = state.phase.kind === 'clue' ? state.phase.clue : null;
   const buzzing = clue?.stage === 'buzzing';
   const showControl = state.phase.kind === 'board' || (clue?.source === 'board' && clue.stage !== 'done');
@@ -437,6 +525,12 @@ function Scoreboard({ state, dispatch }: { state: GameState; dispatch: (e: GameE
                 <AnimatedMoney className="tag-score" value={state.scores[t.id]} />
                 {canBuzz && <kbd className="tag-key">{i + 1}</kbd>}
                 {answering && <span className="tag-badge">answering</span>}
+                {!!phones?.[t.id] && (
+                  <span className="tag-phones" title={`${phones[t.id]} phone${phones[t.id] > 1 ? 's' : ''} joined`}>
+                    <IconPhone size={13} />
+                    {phones[t.id] > 1 && phones[t.id]}
+                  </span>
+                )}
               </div>
             </div>
           );

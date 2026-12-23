@@ -4,6 +4,7 @@ import { DEFAULT_GEN_OPTIONS, type GenOptions } from '../ai/prompts';
 import { newId } from '../engine/board';
 import type { Board, GameConfig, Team } from '../engine/types';
 import { DEFAULT_TEAM_NAMES, TEAM_COLORS } from '../format';
+import { PHONES_AVAILABLE } from '../phones/link';
 import { PRACTICE_BOARD } from '../practiceBoard';
 import { downloadJson, readBoardFile, storage, type Prefs } from '../storage';
 import { AiConnection, BoardMaker } from './BoardMaker';
@@ -310,6 +311,12 @@ export function Setup({
               <input type="checkbox" checked={prefs.fullscreen} onChange={(e) => onPrefs({ ...prefs, fullscreen: e.target.checked })} />{' '}
               Go full screen when the game starts
             </label>
+            {PHONES_AVAILABLE && (
+              <label className="check">
+                <input type="checkbox" checked={prefs.phones} onChange={(e) => onPrefs({ ...prefs, phones: e.target.checked })} /> Players
+                can buzz in from their phones
+              </label>
+            )}
           </div>
         </div>
       </details>

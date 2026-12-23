@@ -158,6 +158,7 @@ export function WagerInput({
   secret,
   buttonLabel = 'Lock it in',
   autoFocus = true,
+  initial,
 }: {
   min: number;
   max: number;
@@ -165,8 +166,10 @@ export function WagerInput({
   secret?: boolean;
   buttonLabel?: string;
   autoFocus?: boolean;
+  /** Starts filled in (a wager sent from a phone). */
+  initial?: number;
 }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initial === undefined ? '' : String(initial));
   const amount = Number(text.replace(/[$,\s]/g, ''));
   const valid = text.trim() !== '' && Number.isInteger(amount) && amount >= min && amount <= max;
   return (

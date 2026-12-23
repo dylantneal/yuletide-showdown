@@ -565,6 +565,12 @@ export const IconFlag = (p: { size?: number }) => (
     <path d="M5.5 4.5h11l-2.2 4 2.2 4h-11" />
   </Icon>
 );
+export const IconPhone = (p: { size?: number }) => (
+  <Icon {...p}>
+    <rect x="6.5" y="2.5" width="11" height="19" rx="2.6" />
+    <path d="M10.5 18.3h3" />
+  </Icon>
+);
 export const IconAlert = (p: { size?: number }) => (
   <Icon {...p}>
     <path d="M12 3.5 21.5 20h-19z" />

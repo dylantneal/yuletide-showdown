@@ -5,6 +5,7 @@ import type { GenOptions } from './ai/prompts';
 import { DEFAULT_GEN_OPTIONS } from './ai/prompts';
 import { validateBoard } from './engine/board';
 import type { Board, GameConfig, GameEvent, Team } from './engine/types';
+import { makeRoomCode, normalizeCode, type PhoneInbox } from './phones/protocol';
 
 const KEYS = {
   apiKey: 'yuletide.apiKey',
@@ -13,12 +14,15 @@ const KEYS = {
   board: 'yuletide.board',
   setup: 'yuletide.setup',
   prefs: 'yuletide.prefs',
+  room: 'yuletide.room',
 };
 
 export interface SavedGame {
   board: Board;
   config: GameConfig;
   events: GameEvent[];
+  /** Final wagers and answers sent from phones, waiting for the reveal. */
+  inbox?: PhoneInbox;
 }
 
 export interface SetupPrefs {
@@ -34,6 +38,8 @@ export interface Prefs {
   volume: number;
   /** Go full screen when the game starts or resumes. */
   fullscreen: boolean;
+  /** Players can buzz in (and play the Final) from their phones. */
+  phones: boolean;
 }
 
 function read<T>(key: string): T | null {
@@ -103,12 +109,26 @@ export const storage = {
   setSetup: (s: SetupPrefs) => write(KEYS.setup, s),
 
   prefs: (): Prefs => {
-    const p = { sound: true, autoRead: false, volume: 0.8, fullscreen: true, ...read<Partial<Prefs>>(KEYS.prefs) };
+    const p = { sound: true, autoRead: false, volume: 0.8, fullscreen: true, phones: true, ...read<Partial<Prefs>>(KEYS.prefs) };
     if (typeof p.fullscreen !== 'boolean') p.fullscreen = true;
+    if (typeof p.phones !== 'boolean') p.phones = true;
     if (typeof p.volume !== 'number' || !(p.volume >= 0 && p.volume <= 1)) p.volume = 0.8;
     return p;
   },
   setPrefs: (p: Prefs) => write(KEYS.prefs, p),
+
+  /** This TV's room code for phones. It stays the same from game to game. */
+  roomCode: (): string => {
+    try {
+      const saved = normalizeCode(localStorage.getItem(KEYS.room) ?? '');
+      if (saved.length === 4) return saved;
+      const code = makeRoomCode();
+      localStorage.setItem(KEYS.room, code);
+      return code;
+    } catch {
+      return makeRoomCode();
+    }
+  },
 };
 
 export function downloadJson(filename: string, data: unknown) {

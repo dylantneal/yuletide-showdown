@@ -21,6 +21,7 @@ export function JudgePanel({
   prompt = 'Type their answer…',
   hint,
   title,
+  initialGiven,
 }: {
   teamName: string;
   teamColor?: string;
@@ -37,8 +38,10 @@ export function JudgePanel({
   hint?: string;
   /** Overrides "<team>, go ahead". */
   title?: ReactNode;
+  /** Starts filled in (an answer sent from a phone). */
+  initialGiven?: string;
 }) {
-  const [given, setGiven] = useState('');
+  const [given, setGiven] = useState(initialGiven ?? '');
   const [checkedText, setCheckedText] = useState('');
   const [result, setResult] = useState<JudgeResult | null>(null);
   const [checking, setChecking] = useState(false);
