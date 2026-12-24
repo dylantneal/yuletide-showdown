@@ -43,6 +43,29 @@ const session = {
 
 const randomId = () => Math.random().toString(36).slice(2, 10);
 
+/**
+ * A phone remembers its team for this long after it was last in the game, so
+ * a reload or a nap mid-game drops it straight back in. A phone opened for
+ * another game later on (rescanning the code reuses the old tab) asks again.
+ */
+const REMEMBER_TEAM_MS = 3 * 60 * 60 * 1000;
+
+function rememberedTeam(key: string): string | null {
+  const raw = session.get(key);
+  if (!raw) return null;
+  try {
+    const saved = JSON.parse(raw) as { teamId?: unknown; at?: unknown };
+    const fresh = typeof saved.at === 'number' && Date.now() - saved.at < REMEMBER_TEAM_MS;
+    return fresh && typeof saved.teamId === 'string' ? saved.teamId : null;
+  } catch {
+    return null; // Saved by an older version, with no time on it: ask again.
+  }
+}
+
+function rememberTeam(key: string, teamId: string | null) {
+  session.set(key, teamId ? JSON.stringify({ teamId, at: Date.now() }) : null);
+}
+
 function myId(): string {
   let id = session.get('yuletide.phone.id');
   if (!id) {
@@ -129,7 +152,7 @@ function JoinForm({ onJoin }: { onJoin: (code: string) => void }) {
 function PhoneRoom({ code, onLeave }: { code: string; onLeave: () => void }) {
   const me = useMemo(myId, []);
   const teamKey = `yuletide.phone.team.${code}`;
-  const [teamId, setTeamId] = useState<string | null>(() => session.get(teamKey));
+  const [teamId, setTeamId] = useState<string | null>(() => rememberedTeam(teamKey));
   const [view, setView] = useState<PhoneView | null>(null);
   const [status, setStatus] = useState<LinkStatus>('connecting');
   const [epoch, setEpoch] = useState(0);
@@ -160,6 +183,13 @@ function PhoneRoom({ code, onLeave }: { code: string; onLeave: () => void }) {
   useEffect(() => {
     link.current?.track({ teamId });
   }, [teamId, epoch]);
+
+  // Still playing: keep remembering the team.
+  useEffect(() => {
+    if (!teamId) return;
+    const t = window.setInterval(() => rememberTeam(teamKey, teamId), 60_000);
+    return () => window.clearInterval(t);
+  }, [teamKey, teamId]);
 
   // The TV checks in every few seconds. If it goes quiet while we're looking
   // (a phone that slept often has a dead line that doesn't know it), start over.
@@ -200,7 +230,7 @@ function PhoneRoom({ code, onLeave }: { code: string; onLeave: () => void }) {
 
   const choose = useCallback(
     (id: string | null) => {
-      session.set(teamKey, id);
+      rememberTeam(teamKey, id);
       setTeamId(id);
     },
     [teamKey],
@@ -250,6 +280,7 @@ function TeamPicker({ teams, onPick }: { teams: PhoneTeam[]; onPick: (id: string
           </button>
         ))}
       </div>
+      <p className="phone-note">Picked the wrong one? Tap your team's name at the top to switch.</p>
     </div>
   );
 }
@@ -279,6 +310,9 @@ function Play({
           <p className="phone-big">
             You're on <b className="phone-team-name">{team.name}</b>!
           </p>
+          <button className="btn btn-quiet btn-small phone-switch" onClick={onSwitch}>
+            Pick a different team
+          </button>
           <HowTo />
           <p className="phone-note">Waiting for the host to start…</p>
         </>
