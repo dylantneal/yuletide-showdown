@@ -16,6 +16,7 @@ import {
   type PhoneInbox,
   type PhoneScene,
   type TypedAnswer,
+  teamsStillWagering,
 } from './protocol';
 
 function makeBoard(roundCount = 1): Board {
@@ -350,5 +351,13 @@ describe('room codes and the join link', () => {
     expect(joinUrl('BXQZ', at('https://example.com/games/index.html'))).toBe('https://example.com/games/?join=BXQZ');
     expect(joinUrl('BXQZ', at('http://localhost:4173/'))).toBe(`${PUBLIC_SITE}?join=BXQZ`);
     expect(joinUrl('BXQZ', at('file:///Users/someone/Yuletide%20Showdown.html'))).toBe(`${PUBLIC_SITE}?join=BXQZ`);
+  });
+});
+
+describe('teamsStillWagering', () => {
+  it('names only teams with a phone that have not locked in', () => {
+    const inbox = { wagers: { A: { amount: 5, id: 'w1' } }, answers: {} };
+    expect(teamsStillWagering(['A', 'B', 'C'], inbox, { A: 1, B: 2 })).toEqual(['B']);
+    expect(teamsStillWagering(['A', 'B', 'C'], inbox, {})).toEqual([]);
   });
 });

@@ -37,8 +37,8 @@ The board is a pile of wrapped presents under string lights, the scores hang as 
 - **Values:** round 1 clues are worth $1, $5, $10, $20 and $30.
 - **Round 2:** values double ($2, $10, $20, $40 and $60), and the lowest-scoring team picks first.
 - **Final:** only teams above $0 play, and nobody but the host touches the laptop. Teams use their phones, or paper and pens.
-  1. The category appears. Each team secretly locks in its wager (from $0 up to its score) on a phone, or writes it on paper and keeps it hidden.
-  2. Press **Reveal the Final clue**, read it out and start the clock. Teams type their answer on a phone, or write it under their wager.
+  1. The category appears. Each team secretly locks in its wager (from $0 up to its score) on a phone, or writes it on paper and keeps it hidden. If a team with a phone hasn't locked in yet, the TV says so before the clue goes up.
+  2. Press **Reveal the Final clue**, read it out and start the clock. Teams type their answer on a phone (it reaches the TV by itself as they type, no button needed), or write it under their wager.
   3. Teams are revealed from lowest score to highest. Rule each answer right or wrong, then enter the wager, and their score moves. Answers and wagers sent from phones are already filled in; for paper, type in what they wrote.
 - **Ties:** play the tiebreaker clue, or share the win.
 - **The end:** the winners get confetti, and the TV hands out awards: quickest on the buzzer, most right answers, Golden touch and bravest Final wager.

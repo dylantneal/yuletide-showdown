@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { money, signedMoney } from '../format';
+import { answerFont, money, signedMoney } from '../format';
 import { GoldenOrnament, IconGift, SnowCanvas } from '../ui/decor';
 import { celebrate, stopCelebrating } from '../ui/fx';
 import { openLink, type Link, type LinkStatus } from './link';
@@ -436,7 +436,7 @@ function AnswerCard({ answer, funFact }: { answer: string; funFact?: string | nu
   return (
     <div className="phone-answer-card">
       <span className="phone-answer-label">The answer</span>
-      <span className="phone-answer-text">{answer}</span>
+      <span className={`phone-answer-text${answerFont(answer)}`}>{answer}</span>
       {funFact && (
         <span className="phone-fun-fact">
           <IconGift size={14} /> {funFact}
@@ -686,7 +686,7 @@ function Answering({ scene, team, send }: { scene: ClueScene; team: PhoneTeam; s
       {scene.typed ? (
         <div className="typed-answer">
           <span className="phone-answer-label">{teammate ? 'Your teammate answered' : 'You answered'}</span>
-          <span className="typed-text">{scene.typed.text}</span>
+          <span className={`typed-text${answerFont(scene.typed.text)}`}>{scene.typed.text}</span>
           <span className="phone-note">Eyes on the TV for the verdict…</span>
         </div>
       ) : (
@@ -890,25 +890,49 @@ function FinalWager({ scene, team, send }: { scene: Extract<PhoneScene, { kind: 
   );
 }
 
+/** How long typing has to pause before a Final answer saves itself to the TV. */
+const DRAFT_PAUSE_MS = 800;
+
 function FinalAnswer({ scene, team, send }: { scene: Extract<PhoneScene, { kind: 'finalClue' }>; team: PhoneTeam; send: (m: PhoneMessage) => void }) {
   const receipt = useReceipt(scene.answered[team.id]);
   const [text, setText] = useState('');
   const [sentText, setSentText] = useState('');
+  // Every answer this phone has sent, so a teammate's answer can be told apart from our own.
+  const mine = useRef(new Set<string>());
   const eligible = scene.eligible.includes(team.id);
   const clean = text.replace(/\s+/g, ' ').trim();
+  const onTv = scene.answered[team.id];
+  const teammate = !!onTv && !mine.current.has(onTv);
   const unchanged = clean === sentText && receipt.acked;
+
+  const submit = (answer: string) => {
+    const id = receipt.start();
+    mine.current.add(id);
+    send({ type: 'answer', teamId: team.id, text: answer, id });
+    setSentText(answer);
+  };
+  // Typing saves itself after a short pause, so an answer nobody sent isn't lost at pens down.
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+  useEffect(() => {
+    if (!eligible || !clean || clean === sentText) return;
+    const t = window.setTimeout(() => submitRef.current(clean), DRAFT_PAUSE_MS);
+    return () => window.clearTimeout(t);
+  }, [eligible, clean, sentText]);
+
   return (
     <div className="card paper phone-card final">
       <div className="phone-card-kicker">{scene.category}</div>
       <p className="phone-final-clue">{scene.clue}</p>
+      {eligible && !scene.locked[team.id] && (
+        <p className="phone-note bad">Your team didn't lock in a wager, so tell the host your wager at the reveal.</p>
+      )}
       {eligible ? (
         <form
           className="phone-answer"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!clean || unchanged) return;
-            send({ type: 'answer', teamId: team.id, text: clean, id: receipt.start() });
-            setSentText(clean);
+            if (clean && !unchanged) submit(clean);
             (document.activeElement as HTMLElement | null)?.blur();
           }}
         >
@@ -921,17 +945,19 @@ function FinalAnswer({ scene, team, send }: { scene: Extract<PhoneScene, { kind:
             aria-label="Your answer"
             autoComplete="off"
           />
-          <button className="btn btn-gold btn-big" type="submit" disabled={!clean || unchanged || receipt.pending}>
-            {receipt.pending ? 'Sending…' : unchanged ? '✓ Sent' : scene.answered[team.id] ? 'Send this instead' : 'Send answer'}
+          <button className="btn btn-gold btn-big" type="submit" disabled={!clean || receipt.pending}>
+            {receipt.pending ? 'Sending…' : unchanged ? '✓ Sent' : teammate ? 'Send this instead' : 'Send answer'}
           </button>
-          <p className={`phone-note ${receipt.failed ? 'bad' : ''}`}>
-            {receipt.failed
-              ? "That didn't reach the TV. Try again."
-              : unchanged
-                ? 'The TV has it. You can change it until pens down.'
-                : scene.answered[team.id] && !receipt.id
-                  ? 'Your teammate sent an answer. Sending yours replaces it.'
-                  : ' '}
+          <p className={`phone-note ${receipt.failed && !teammate ? 'bad' : ''}`}>
+            {teammate
+              ? clean
+                ? 'Your teammate sent an answer too. Yours replaces it when you send.'
+                : 'Your teammate sent an answer. Type here to replace it.'
+              : receipt.failed
+                ? "That didn't reach the TV. Try again."
+                : unchanged
+                  ? 'The TV has it. You can change it until pens down.'
+                  : 'What you type goes to the TV by itself.'}
           </p>
         </form>
       ) : (

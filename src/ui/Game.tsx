@@ -539,6 +539,7 @@ export function Game({
             autoRead={prefs.autoRead}
             inbox={saved.inbox ?? EMPTY_INBOX}
             phones={!!room}
+            phonesByTeam={room ? phoneCounts(room) : {}}
           />
         )}
         {p.kind === 'tie' && <TieView state={state} teamIds={p.teamIds} dispatch={dispatch} />}

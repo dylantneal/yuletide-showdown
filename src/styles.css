@@ -4308,3 +4308,31 @@ input[type='range'] {
 .paper .mix-controls select {
   width: auto;
 }
+
+/* ------------------------------------------------------------------ */
+/* The Final: who's still deciding, and answers with numbers in them   */
+/* ------------------------------------------------------------------ */
+.wager-slip .slip-waiting {
+  font: 500 0.85rem var(--round);
+  color: #a3542a;
+  animation: flash 0.9s ease-in-out infinite alternate;
+}
+.final-waiting {
+  max-width: 46ch;
+  margin: 0 auto;
+  padding: 0.55rem 1rem;
+  border-radius: 12px;
+  background: rgba(255, 212, 121, 0.14);
+  border: 1px solid rgba(255, 212, 121, 0.45);
+  color: #ffe2a3;
+  font: 500 1rem/1.4 var(--round);
+  text-align: center;
+}
+/* The swash font draws 0 like a small o, so answers with numbers use a plainer face. */
+.answer-text.has-digits,
+.phone-answer-text.has-digits,
+.typed-text.has-digits {
+  font-family: var(--round);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}

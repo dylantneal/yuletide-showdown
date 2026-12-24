@@ -354,6 +354,11 @@ export function handlePhoneMessage(
   return none;
 }
 
+/** Teams with a phone in the room that haven't locked in their Final wager yet. */
+export function teamsStillWagering(eligible: string[], inbox: PhoneInbox, phonesByTeam: Record<string, number>): string[] {
+  return eligible.filter((id) => (phonesByTeam[id] ?? 0) > 0 && !inbox.wagers[id]);
+}
+
 /** Settles a buzz race: the quickest reaction wins; phones that didn't say how fast go last, in the order they arrived. */
 export function settleRace(turn: string, entries: BuzzTime[]): RaceResult {
   const ranked = entries

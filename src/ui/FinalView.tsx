@@ -2,8 +2,8 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import type { AiSettings } from '../ai/openai';
 import { teamName } from '../engine/engine';
 import type { GameEvent, GameState, Phase } from '../engine/types';
-import { money, signedMoney } from '../format';
-import type { PhoneInbox } from '../phones/protocol';
+import { answerFont, money, signedMoney } from '../format';
+import { teamsStillWagering, type PhoneInbox } from '../phones/protocol';
 import { finalTimeUp, sfx, speak, startFinalMusic, stopMusic, stopSpeaking } from '../sound';
 import { Countdown, WagerInput } from './common';
 import { IconCheck, IconGift, IconPencil, IconSpeaker, StarTopper } from './decor';
@@ -24,6 +24,7 @@ export function FinalView({
   autoRead,
   inbox,
   phones,
+  phonesByTeam = {},
 }: {
   state: GameState;
   phase: FinalPhase;
@@ -34,12 +35,15 @@ export function FinalView({
   inbox: PhoneInbox;
   /** Phone play is on. */
   phones: boolean;
+  /** How many phones each team has in the room. */
+  phonesByTeam?: Record<string, number>;
 }) {
   const final = state.board.final;
   const name = (id: string) => teamName(state, id);
   const color = (id: string) => state.config.teams.find((t) => t.id === id)?.color;
 
-  if (phase.kind === 'finalWagers') return <FinalWagers state={state} phase={phase} dispatch={dispatch} inbox={inbox} phones={phones} />;
+  if (phase.kind === 'finalWagers')
+    return <FinalWagers state={state} phase={phase} dispatch={dispatch} inbox={inbox} phones={phones} phonesByTeam={phonesByTeam} />;
 
   if (phase.kind === 'finalClue')
     return <FinalClue state={state} dispatch={dispatch} autoRead={autoRead} eligible={phase.eligible} inbox={inbox} phones={phones} />;
@@ -59,7 +63,7 @@ export function FinalView({
           {allDone && (
             <div className="answer">
               <div className="answer-label">The answer</div>
-              <div className="answer-text">{final.response}</div>
+              <div className={`answer-text${answerFont(final.response)}`}>{final.response}</div>
               {final.funFact && (
                 <div className="fun-fact">
                   <IconGift size={16} /> {final.funFact}
@@ -198,14 +202,20 @@ function FinalWagers({
   dispatch,
   inbox,
   phones,
+  phonesByTeam,
 }: {
   state: GameState;
   phase: Extract<Phase, { kind: 'finalWagers' }>;
   dispatch: (e: GameEvent) => boolean;
   inbox: PhoneInbox;
   phones: boolean;
+  phonesByTeam: Record<string, number>;
 }) {
   const sittingOut = state.config.teams.filter((t) => !phase.eligible.includes(t.id));
+  // Once the clue is up, phones can't wager any more, so say who's still deciding first.
+  const waiting = teamsStillWagering(phase.eligible, inbox, phonesByTeam);
+  const [warned, setWarned] = useState(false);
+  const warning = warned && waiting.length > 0;
   useEffect(() => sfx.finalIntro(), []);
   return (
     <div className="clue-view final final-wagers">
@@ -223,6 +233,8 @@ function FinalWagers({
                 <span className="slip-locked">
                   <IconCheck size={15} /> Locked in
                 </span>
+              ) : waiting.includes(id) ? (
+                <span className="slip-waiting">Deciding on a phone…</span>
               ) : (
                 <span>
                   <IconPencil size={14} /> $0 to {money(state.scores[id])}
@@ -238,8 +250,20 @@ function FinalWagers({
         </p>
       )}
       <div className="clue-controls">
-        <button className="btn btn-gold btn-big" onClick={() => dispatch({ type: 'FINAL_SHOW_CLUE' })}>
-          Reveal the Final clue
+        {warning && (
+          <p className="final-waiting" role="alert">
+            {waiting.map((id) => teamName(state, id)).join(' and ')} {waiting.length > 1 ? "haven't" : "hasn't"} locked in a wager
+            yet. Once the clue is up, they'll have to tell you their wager instead.
+          </p>
+        )}
+        <button
+          className={`btn btn-big ${warning ? 'btn-quiet' : 'btn-gold'}`}
+          onClick={() => {
+            if (waiting.length > 0 && !warned) setWarned(true);
+            else dispatch({ type: 'FINAL_SHOW_CLUE' });
+          }}
+        >
+          {warning ? 'Reveal it anyway' : 'Reveal the Final clue'}
         </button>
       </div>
     </div>

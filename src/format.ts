@@ -3,6 +3,14 @@ export function money(n: number): string {
   return n < 0 ? `−${s}` : s;
 }
 
+/**
+ * The swashy display font draws 0 like a small o and 1 like an I, so an
+ * answer with numbers in it ("H0H 0H0", "Apollo 8") gets a plainer font.
+ */
+export function answerFont(text: string): string {
+  return /[0-9]/.test(text) ? ' has-digits' : '';
+}
+
 export function signedMoney(n: number): string {
   return n > 0 ? `+${money(n)}` : money(n);
 }

@@ -3,7 +3,7 @@ import { writeReplacementClue } from '../ai/generate';
 import type { AiSettings } from '../ai/openai';
 import { findBoardClue, teamName, wagerLimits } from '../engine/engine';
 import type { ActiveClue, GameEvent, GameState } from '../engine/types';
-import { money, signedMoney } from '../format';
+import { answerFont, money, signedMoney } from '../format';
 import type { BuzzTime, TypedAnswer } from '../phones/protocol';
 import { speak, stopSpeaking } from '../sound';
 import { Countdown, Modal, WagerInput } from './common';
@@ -123,7 +123,7 @@ export function ClueView({
           {clue.revealed && (
             <div className="answer">
               <div className="answer-label">The answer</div>
-              <div className="answer-text">{clue.content.response}</div>
+              <div className={`answer-text${answerFont(clue.content.response)}`}>{clue.content.response}</div>
               {clue.content.funFact && (
                 <div className="fun-fact">
                   <IconGift size={16} /> {clue.content.funFact}
