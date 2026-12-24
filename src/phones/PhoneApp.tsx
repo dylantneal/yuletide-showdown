@@ -382,7 +382,7 @@ function Play({
   );
 }
 
-/** "+$400" floats up off the team's tag whenever its score changes. */
+/** "+$10" floats up off the team's tag whenever its score changes. */
 function ScorePop({ score }: { score: number }) {
   const before = useRef(score);
   const [pop, setPop] = useState<{ delta: number; n: number } | null>(null);

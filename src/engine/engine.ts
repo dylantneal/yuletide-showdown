@@ -18,7 +18,7 @@ function fail(message: string): never {
   throw new RuleError(message);
 }
 
-export const MIN_WAGER = 5;
+export const MIN_WAGER = 1;
 
 // ---------------------------------------------------------------------------
 // Creating and replaying games
@@ -108,7 +108,7 @@ export function roundTopValue(board: Board, roundIndex: number): number {
   return Math.max(0, ...round.categories.flatMap((c) => c.clues.map((q) => q.value)));
 }
 
-/** Golden Ornament limits: $5 up to your score, or the round's top value if that's higher. */
+/** Golden Ornament limits: $1 up to your score, or the round's top value if that's higher. */
 export function wagerLimits(state: GameState, teamId: string): { min: number; max: number } {
   return {
     min: MIN_WAGER,

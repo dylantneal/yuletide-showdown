@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateBoard } from '../engine/board';
+import { applyRoundValues, validateBoard } from '../engine/board';
 import { clueContainsResponse, localMatch, normalize } from '../judge/match';
 import { boardPlayed, mergePlayed, mixBoard, playedFrom, READY_BOARDS, readyBoard } from './index';
 import type { Level } from './pool';
@@ -25,7 +25,7 @@ describe('ready-made boards', () => {
       expect(b.audience).toBe(ready.level);
       expect(b.rounds).toHaveLength(1);
       expect(b.rounds[0].categories).toHaveLength(6);
-      expect(b.rounds[0].categories.map((c) => c.clues.map((q) => q.value))).toEqual(Array(6).fill([200, 400, 600, 800, 1000]));
+      expect(b.rounds[0].categories.map((c) => c.clues.map((q) => q.value))).toEqual(Array(6).fill([1, 5, 10, 20, 30]));
       expect(b.rounds[0].wagerClueIds).toHaveLength(1);
       expect(b.tiebreaker).toBeDefined();
     }
@@ -92,7 +92,7 @@ describe('Mix it up', () => {
         const pool = new Set(READY_BOARDS.filter((x) => x.level === level).flatMap((x) => x.categories.map((c) => c.id)));
         for (const id of ids) expect(pool.has(id)).toBe(true);
         expect(b.final.clue).not.toBe(b.tiebreaker?.clue);
-        if (rounds === 2) expect(b.rounds[1].categories[0].clues.map((q) => q.value)).toEqual([400, 800, 1200, 1600, 2000]);
+        if (rounds === 2) expect(b.rounds[1].categories[0].clues.map((q) => q.value)).toEqual([2, 10, 20, 40, 60]);
       }
     }
   });
@@ -123,5 +123,22 @@ describe('Mix it up', () => {
     const ids = READY_BOARDS[2].categories.map((c) => c.id);
     expect(boardPlayed(ids, { categories: ids.slice(0, 3), finals: [] })).toBe(false);
     expect(boardPlayed(ids, { categories: ids.slice(0, 4), finals: [] })).toBe(true);
+  });
+});
+
+describe('saved boards', () => {
+  it('play with today\'s values, whatever they were saved with', () => {
+    const fresh = mixBoard(READY_BOARDS, { level: 'family', rounds: 2, played: { categories: [], finals: [] } });
+    const old = {
+      ...fresh,
+      rounds: fresh.rounds.map((round, r) => ({
+        ...round,
+        categories: round.categories.map((c) => ({ ...c, clues: c.clues.map((q, i) => ({ ...q, value: (i + 1) * 200 * (r + 1) })) })),
+      })),
+    };
+    const updated = applyRoundValues(validateBoard(JSON.parse(JSON.stringify(old))));
+    expect(updated.rounds[0].categories[0].clues.map((q) => q.value)).toEqual([1, 5, 10, 20, 30]);
+    expect(updated.rounds[1].categories[5].clues.map((q) => q.value)).toEqual([2, 10, 20, 40, 60]);
+    expect(updated.rounds[1].wagerClueIds).toEqual(fresh.rounds[1].wagerClueIds);
   });
 });

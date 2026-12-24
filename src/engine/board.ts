@@ -1,9 +1,9 @@
 import type { Board, BoardRound, ClueContent, FinalContent } from './types';
 
-/** Clue values per round, lowest to highest. */
+/** Clue values per round, lowest to highest. Round 2 doubles round 1. */
 export const ROUND_VALUES: number[][] = [
-  [200, 400, 600, 800, 1000],
-  [400, 800, 1200, 1600, 2000],
+  [1, 5, 10, 20, 30],
+  [2, 10, 20, 40, 60],
 ];
 
 /** Golden Ornaments per round: one in the first round, two in the second. */
@@ -55,6 +55,26 @@ export interface RawBoard {
   final: FinalContent;
   tiebreaker?: FinalContent;
   audience?: string;
+}
+
+/**
+ * Gives every clue today's value for its row, so a board saved or backed up
+ * before the values changed plays with the new ones.
+ */
+export function applyRoundValues(board: Board): Board {
+  return {
+    ...board,
+    rounds: board.rounds.map((round, r) => {
+      const values = ROUND_VALUES[r] ?? ROUND_VALUES[ROUND_VALUES.length - 1];
+      return {
+        ...round,
+        categories: round.categories.map((cat) => ({
+          ...cat,
+          clues: cat.clues.map((clue, i) => ({ ...clue, value: values[i] ?? clue.value })),
+        })),
+      };
+    }),
+  };
 }
 
 /** Turns generated content into a playable board: ids, values and Golden Ornaments. */

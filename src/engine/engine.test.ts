@@ -158,13 +158,13 @@ describe('Golden Ornaments (wager clues)', () => {
     expect(s.controlTeamId).toBe('A');
   });
 
-  it('limits: $5 up to the larger of your score and the round top value', () => {
+  it('limits: $1 up to the larger of your score and the round top value', () => {
     let s = start();
-    expect(wagerLimits(s, 'A')).toEqual({ min: 5, max: 1000 });
+    expect(wagerLimits(s, 'A')).toEqual({ min: 1, max: 1000 });
     s = play(s, { type: 'ADJUST_SCORE', teamId: 'A', delta: 3000 });
-    expect(wagerLimits(s, 'A')).toEqual({ min: 5, max: 3000 });
+    expect(wagerLimits(s, 'A')).toEqual({ min: 1, max: 3000 });
     s = play(s, { type: 'SELECT_CLUE', clueId: 'r0c0q3' });
-    expect(tryApply(s, { type: 'SET_WAGER', amount: 4 }).ok).toBe(false);
+    expect(tryApply(s, { type: 'SET_WAGER', amount: 0 }).ok).toBe(false);
     expect(tryApply(s, { type: 'SET_WAGER', amount: 3001 }).ok).toBe(false);
     expect(tryApply(s, { type: 'SET_WAGER', amount: 12.5 }).ok).toBe(false);
     expect(tryApply(s, { type: 'SET_WAGER', amount: 3000 }).ok).toBe(true);
@@ -390,8 +390,8 @@ describe('board helpers', () => {
       rounds: [Array.from({ length: 6 }, (_, i) => cat(`A${i}`)), Array.from({ length: 6 }, (_, i) => cat(`B${i}`))],
       final: { category: 'F', clue: 'f', response: 'fr', alternates: [], funFact: '' },
     });
-    expect(board.rounds[0].categories[0].clues.map((c) => c.value)).toEqual([200, 400, 600, 800, 1000]);
-    expect(board.rounds[1].categories[0].clues.map((c) => c.value)).toEqual([400, 800, 1200, 1600, 2000]);
+    expect(board.rounds[0].categories[0].clues.map((c) => c.value)).toEqual([1, 5, 10, 20, 30]);
+    expect(board.rounds[1].categories[0].clues.map((c) => c.value)).toEqual([2, 10, 20, 40, 60]);
     expect(board.rounds[0].wagerClueIds).toHaveLength(1);
     expect(board.rounds[1].wagerClueIds).toHaveLength(2);
     expect(validateBoard(JSON.parse(JSON.stringify(board)))).toEqual(JSON.parse(JSON.stringify(board)));

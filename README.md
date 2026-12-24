@@ -33,8 +33,9 @@ The board is a pile of wrapped presents under string lights, the scores hang as 
 | Answer | The team says its answer out loud or types it on a phone. If they said it, type it in and press **Enter**. The app checks it without showing the answer (see **Judging** below); **Enter** again confirms. Right answers win the value and take control. Wrong answers lose the value, and the other teams can buzz in. |
 | Reveal | The answer and a fun fact appear on the TV and every phone. Press **Space** to go back to the presents, or the team in control picks the next one on its phone. |
 
-- **Golden Ornament** (hidden on 1 clue in round 1 and 2 in round 2): only the team that found it plays. They wager from $5 up to their score, or up to the round's top value if that's higher.
-- **Round 2:** values double, and the lowest-scoring team picks first.
+- **Golden Ornament** (hidden on 1 clue in round 1 and 2 in round 2): only the team that found it plays. They wager from $1 up to their score, or up to the round's top value if that's higher.
+- **Values:** round 1 clues are worth $1, $5, $10, $20 and $30.
+- **Round 2:** values double ($2, $10, $20, $40 and $60), and the lowest-scoring team picks first.
 - **Final:** only teams above $0 play, and nobody but the host touches the laptop. Teams use their phones, or paper and pens.
   1. The category appears. Each team secretly locks in its wager (from $0 up to its score) on a phone, or writes it on paper and keeps it hidden.
   2. Press **Reveal the Final clue**, read it out and start the clock. Teams type their answer on a phone, or write it under their wager.
@@ -57,7 +58,7 @@ Players can buzz in from their own phones. There's no app to install.
 - Before Round One the TV shows the code again, big, with a one-line how-to. When every team has a phone, the button says **Everyone's in**.
 - When the buzzers open, the ornament on every phone lights up. Each phone measures how quickly its player tapped, and the TV waits a quarter of a second after the first buzz so a slower connection doesn't cost anyone: the quickest reaction wins. The TV and phones show the time, e.g. "0.42 s · 0.09 s ahead of Team Jingle". Tapping before the lights come on freezes that phone for a quarter of a second.
 - The team in control picks the next present on its phone. The team that buzzed in can type its answer there; the TV fills it in and checks it, and the host just confirms.
-- Phones show the answer and fun fact after each clue, and pop up "+$400" when the team's score changes.
+- Phones show the answer and fun fact after each clue, and pop up "+$10" when the team's score changes.
 - The team that finds a **Golden Ornament** locks in its wager on a phone, with one-tap amounts (the minimum, half, or all in).
 - In the **Final**, teams lock in a secret wager and type their answer on a phone (see above). The TV checks each phone answer as it's revealed.
 - Number keys and clicking a tag still work at the same time, so a player without a phone can still slap the table.

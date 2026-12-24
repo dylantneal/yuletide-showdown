@@ -3,7 +3,7 @@
 
 import type { GenOptions } from './ai/prompts';
 import { DEFAULT_GEN_OPTIONS } from './ai/prompts';
-import { validateBoard } from './engine/board';
+import { applyRoundValues, validateBoard } from './engine/board';
 import type { Board, GameConfig, GameEvent, Team } from './engine/types';
 import type { Played } from './boards';
 import { makeRoomCode, normalizeCode, type PhoneInbox } from './phones/protocol';
@@ -97,7 +97,8 @@ export const storage = {
     const b = read<unknown>(KEYS.board);
     if (!b) return null;
     try {
-      return validateBoard(b);
+      // A game in progress keeps its values; a board waiting to be played gets today's.
+      return applyRoundValues(validateBoard(b));
     } catch {
       return null;
     }
@@ -163,5 +164,5 @@ export async function readBoardFile(file: File): Promise<Board> {
   } catch {
     throw new Error('That file is not a board file (not valid JSON).');
   }
-  return validateBoard(data);
+  return applyRoundValues(validateBoard(data));
 }

@@ -298,7 +298,7 @@ describe('typing an answer on a phone', () => {
 describe('wagers and Final answers from phones', () => {
   it('a Golden Ornament wager comes from the team that found it, within the limits', () => {
     const s = play(start(), { type: 'SELECT_CLUE', clueId: 'r0c0q3' });
-    expect(phoneView(s).scene).toMatchObject({ kind: 'wager', teamId: 'A', min: 5, max: 1000 });
+    expect(phoneView(s).scene).toMatchObject({ kind: 'wager', teamId: 'A', min: 1, max: 1000 });
     expect(handlePhoneMessage(s, EMPTY_INBOX, { type: 'wager', teamId: 'B', key: 'r0c0q3', amount: 100 })).toEqual(NONE);
     expect(handlePhoneMessage(s, EMPTY_INBOX, { type: 'wager', teamId: 'A', key: 'r0c0q3', amount: 1001 })).toEqual(NONE);
     expect(handlePhoneMessage(s, EMPTY_INBOX, { type: 'wager', teamId: 'A', key: 'r0c0q3', amount: 2.5 })).toEqual(NONE);

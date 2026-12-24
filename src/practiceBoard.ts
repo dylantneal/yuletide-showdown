@@ -1,6 +1,7 @@
 // A built-in board for rehearsals and for trying the game without an API key.
 // (Whoever reads this file knows the answers, so don't peek!)
 
+import { ROUND_VALUES } from './engine/board';
 import type { Board, BoardCategory, ClueContent } from './engine/types';
 
 type Row = [clue: string, response: string, alternates: string[], funFact: string];
@@ -10,7 +11,7 @@ function category(id: string, title: string, rows: Row[], spare?: Row): BoardCat
   return {
     id,
     title,
-    clues: rows.map((r, i) => ({ ...toContent(r), id: `${id}-${i}`, value: (i + 1) * 200 })),
+    clues: rows.map((r, i) => ({ ...toContent(r), id: `${id}-${i}`, value: ROUND_VALUES[0][i] })),
     spare: spare ? toContent(spare) : undefined,
   };
 }

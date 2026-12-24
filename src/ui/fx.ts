@@ -91,7 +91,7 @@ export function sparkleFrom(rect: DOMRect) {
   });
 }
 
-/** A "+$800" (or "−$400") that floats up off a team's gift tag, so everyone sees what changed. */
+/** A "+$20" (or "−$10") that floats up off a team's gift tag, so everyone sees what changed. */
 export function floatDelta(teamId: string, delta: number) {
   const tag = tagOf(teamId);
   if (!tag || delta === 0) return;
