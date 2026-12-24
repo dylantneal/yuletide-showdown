@@ -1,10 +1,18 @@
-import { localMatch } from '../judge/match';
-import { chatJson, type AiSettings } from './openai';
+import { checkAnswer } from '../judge/match';
+import { chatJson, type AiSettings, type FetchFn } from './openai';
 import { judgePrompt, judgeSchema } from './prompts';
 
-export type JudgeResult =
-  | { verdict: 'correct' | 'incorrect'; source: 'match' | 'ai' }
-  | { verdict: 'unknown'; error: string };
+/**
+ * Where a verdict came from: 'match' the answer card exactly, 'typo' the card
+ * with a harmless spelling slip, 'card' not on the card (and no AI judge to
+ * ask), 'ai' the AI judge.
+ */
+export type JudgeResult = {
+  verdict: 'correct' | 'incorrect';
+  source: 'match' | 'typo' | 'card' | 'ai';
+  /** Set when the AI judge should have been asked but couldn't be reached. */
+  aiError?: string;
+};
 
 export interface JudgeArgs {
   category: string;
@@ -14,31 +22,32 @@ export interface JudgeArgs {
   given: string;
 }
 
-/** The judge's "unknown" when there is no API key to ask the AI with (a practice board, say). */
-export const NO_AI_JUDGE = 'Not an exact match, and the AI judge needs an API key.';
-
 /**
- * Checks a spoken response without revealing the answer: an instant local
- * match first, then the AI judge for anything unclear.
+ * Checks a response without revealing the answer. An exact match with the
+ * answer card counts at once. Anything else goes to the AI judge when a key is
+ * connected, because only it can tell a spelling slip from a different word,
+ * or a right answer said another way. Without one, the card decides.
  */
-export async function judgeResponse(settings: AiSettings | null, args: JudgeArgs): Promise<JudgeResult> {
-  if (localMatch(args.given, args.response, args.alternates) === 'match') {
-    return { verdict: 'correct', source: 'match' };
-  }
-  if (!settings?.apiKey || !settings.model) {
-    return { verdict: 'unknown', error: NO_AI_JUDGE };
-  }
+export async function judgeResponse(settings: AiSettings | null, args: JudgeArgs, fetchImpl?: FetchFn): Promise<JudgeResult> {
+  const local = checkAnswer(args.given, args.response, args.alternates);
+  if (local === 'exact') return { verdict: 'correct', source: 'match' };
+  const offline: JudgeResult = local === 'typo' ? { verdict: 'correct', source: 'typo' } : { verdict: 'incorrect', source: 'card' };
+  if (!settings?.apiKey || !settings.model) return offline;
   try {
-    const out = await chatJson<{ reasoning: string; correct: boolean }>(settings, {
-      ...judgePrompt(args),
-      schemaName: 'judgement',
-      schema: judgeSchema,
-      effort: 'low',
-      timeoutMs: 25_000,
-      maxRetries: 1,
-    });
+    const out = await chatJson<{ reasoning: string; correct: boolean }>(
+      settings,
+      {
+        ...judgePrompt(args),
+        schemaName: 'judgement',
+        schema: judgeSchema,
+        effort: 'low',
+        timeoutMs: 25_000,
+        maxRetries: 1,
+      },
+      fetchImpl,
+    );
     return { verdict: out.correct ? 'correct' : 'incorrect', source: 'ai' };
   } catch (err) {
-    return { verdict: 'unknown', error: err instanceof Error ? err.message : String(err) };
+    return { ...offline, aiError: err instanceof Error ? err.message : String(err) };
   }
 }

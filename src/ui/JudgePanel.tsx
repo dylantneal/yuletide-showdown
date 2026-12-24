@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { judgeResponse, NO_AI_JUDGE, type JudgeResult } from '../ai/judge';
+import { judgeResponse, type JudgeResult } from '../ai/judge';
 import type { AiSettings } from '../ai/openai';
 import { IconCheck, IconX } from './decor';
 
 /**
- * The host types what the team said and we check it without showing the
- * answer. The host always makes the final call with Correct / Wrong.
+ * The host types what the team said (or a phone sends it) and we check it
+ * without showing the answer: against the answer card, then with the AI judge
+ * when the card isn't an exact match. The host always makes the final call.
  */
+const VERDICT_TEXT: Record<JudgeResult['source'], Record<JudgeResult['verdict'], string>> = {
+  match: { correct: "✓ That's it!", incorrect: '✗ Not quite.' },
+  typo: { correct: '✓ Close enough: just a spelling slip.', incorrect: '✗ Not quite.' },
+  card: { correct: "✓ That's it!", incorrect: "✗ That's not on the answer card." },
+  ai: { correct: '✓ The judge accepts that.', incorrect: '✗ The judge says not quite.' },
+};
+
 export function JudgePanel({
   teamName,
   teamColor,
@@ -57,7 +65,7 @@ export function JudgePanel({
   const [fromPhone, setFromPhone] = useState(!!initialGiven);
   const requestId = useRef(0);
 
-  const suggestion = result && result.verdict !== 'unknown' && checkedText === given ? result.verdict : null;
+  const suggestion = result && checkedText === given ? result.verdict : null;
 
   /** Enter checks the answer, and a second Enter confirms the verdict. A phone's answer is only ever checked. */
   async function check(text = given, fresh = false) {
@@ -132,20 +140,12 @@ export function JudgePanel({
       <div className="judge-result" aria-live="polite">
         {checking && <span className="thinking">Checking it twice…</span>}
         {!checking && result && checkedText === given && (
-          <>
-            {result.verdict === 'correct' && (
-              <span className="ok">
-                {result.source === 'match' ? "✓ That's it!" : '✓ The judge accepts that.'} Press Enter to award it.
-              </span>
-            )}
-            {result.verdict === 'incorrect' && <span className="bad">✗ Not quite. Press Enter to confirm.</span>}
-            {result.verdict === 'unknown' && (
-              // One short line on the TV; the details are there on hover for the host.
-              <span className="warn" title={result.error}>
-                {result.error === NO_AI_JUDGE ? 'Not an exact match.' : "Couldn't reach the judge."} You make the call!
-              </span>
-            )}
-          </>
+          // One short line on the TV; any details are there on hover for the host.
+          <span className={result.verdict === 'correct' ? 'ok' : 'bad'} title={result.aiError}>
+            {VERDICT_TEXT[result.source][result.verdict]}{' '}
+            {result.verdict === 'correct' ? 'Press Enter to award it.' : 'Press Enter to confirm.'}
+            {result.aiError && <span className="judge-offline"> (The AI judge didn't answer.)</span>}
+          </span>
         )}
         {!checking && !result && !revealed && hint && <span className="hint">{hint}</span>}
       </div>

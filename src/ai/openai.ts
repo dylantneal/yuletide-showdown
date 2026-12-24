@@ -18,7 +18,7 @@ export class AiError extends Error {
 
 const BASE_URL = 'https://api.openai.com/v1';
 
-type FetchFn = typeof fetch;
+export type FetchFn = typeof fetch;
 
 /** Models that rejected `reasoning_effort`, so we stop sending it to them. */
 const noReasoningParam = new Set<string>();

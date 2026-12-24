@@ -280,8 +280,8 @@ export function Setup({
         {source === 'ready' && (
           <div>
             <p className="hint">
-              Written and fact-checked ahead of time, so no API key is needed. Each is one round with a Final and a tiebreaker. You only
-              see the category names here; the answers stay hidden.
+              Written ahead of time, so no API key is needed. Each is one round with a Final and a tiebreaker. You only see the category
+              names here; the answers stay hidden.
             </p>
             <div className="ready-grid">
               {READY_BOARDS.map((b) => {
@@ -318,6 +318,21 @@ export function Setup({
                 </button>
               </span>
             </div>
+            {ai.apiKey && ai.model ? (
+              <p className="hint judge-note">
+                <span className="ok-text">AI judge on.</span> Answers that aren't an exact match for the card go to the AI judge, so a
+                spelling slip counts and a different word doesn't.
+              </p>
+            ) : (
+              <p className="hint judge-note">
+                Answers are checked against each answer card, forgiving small spelling slips. For a judge that also accepts other ways of
+                saying it, connect an OpenAI key on the{' '}
+                <button className="link-btn" onClick={() => setSource('ai')}>
+                  New board
+                </button>{' '}
+                tab. You can still play these boards.
+              </p>
+            )}
           </div>
         )}
       </section>
@@ -431,8 +446,9 @@ function HostGuide({ open }: { open: boolean }) {
           <kbd>Space</kbd> to open the buzzers. Or press <kbd>R</kbd>: the computer reads it and opens them itself.
         </li>
         <li>
-          <b>Answers:</b> an answer typed on a phone appears on the TV and is checked for you. For a spoken answer, type what you heard.
-          Press <kbd>Enter</kbd> to confirm. Nobody sees the answer first, so the host can play too.
+          <b>Answers:</b> an answer typed on a phone appears on the TV and is checked for you, by the AI judge if an OpenAI key is
+          connected. For a spoken answer, type what you heard. Press <kbd>Enter</kbd> to confirm. Nobody sees the answer first, so the
+          host can play too.
         </li>
         <li>
           <b>Oops?</b> <kbd>⌘Z</kbd> or <kbd>Ctrl+Z</kbd> undoes anything, even scores. <kbd>F</kbd> switches full screen on and off.

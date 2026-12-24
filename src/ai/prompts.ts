@@ -344,10 +344,11 @@ export function judgePrompt(args: {
   given: string;
 }): Prompt {
   return {
-    system: `You are the judge at a family quiz-show night. Decide whether a player's spoken response should be accepted for the clue. Judge like a fair game-show judge:
-- Accept misspellings and phonetic spellings (the host typed what they heard), missing or extra articles, singular vs. plural, a famous person's surname alone, and equivalent names or titles.
+    system: `You are the judge at a family quiz-show night. Decide whether a player's response should be accepted for the clue. The player typed it on a phone, or the host typed what they heard. Judge like a fair game-show judge:
+- Accept misspellings and phonetic spellings, missing or extra articles, singular vs. plural, a famous person's surname alone, and equivalent names or titles.
 - Accept responses that are more specific than needed if they are still right.
-- Reject responses that name a different thing, are too vague, or are only partly right when the missing part matters.
+- Reject a different word or name, even one spelled almost the same (Mitten for Kitten, Front for Frost, Austria for Australia), and a different number or year.
+- Reject responses that are too vague, or only partly right when the missing part matters.
 - Ignore "What is..." phrasing.
 Keep your reasoning to one sentence.`,
     user: [

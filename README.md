@@ -13,7 +13,7 @@ The board is a pile of wrapped presents under string lights, the scores hang as 
 2. **Teams:** add each team. A couple is one team; a solo player is a team of one.
 3. **Questions:** paste your OpenAI API key, press **Connect**, choose the options (category ideas and topics to avoid are under **More options**), then **Make a list of categories**. You only ever see category names. Edit any of them, or press the dice to roll a new one. Then press **Looks good. Write the clues**. Writing and fact-checking every clue takes a few minutes.
    - Tip: make the board the night before. It's saved in the browser, and **Back it up** saves a copy. That file contains the answers, so don't open it.
-   - No key? The **Ready-made** tab has six boards written and fact-checked ahead of time: four for everyone (**Christmas Classics**, **Deck the Halls**, **Winter Wonderland**, **Home for the Holidays**) and two for kids around 8–12 (**Sleigh Ride**, **North Pole Express**). Each is one round with a Final and a tiebreaker, and the Golden Ornament hides somewhere new each time.
+   - No key? The **Ready-made** tab has six boards written ahead of time: four for everyone (**Christmas Classics**, **Deck the Halls**, **Winter Wonderland**, **Home for the Holidays**) and two for kids around 8–12 (**Sleigh Ride**, **North Pole Express**). Each is one round with a Final and a tiebreaker, and the Golden Ornament hides somewhere new each time.
    - **Mix it up** deals a new board from all of those categories, for everyone or for kids, one round or two. Categories and Finals you haven't played come first, and boards you've played are tagged **Played**, so repeat game nights stay fresh.
    - New to hosting? Open **How to host** at the top of the setup screen for the one-minute version.
 4. Connect the laptop to the TV and press **Let the games begin**. The game goes full screen by itself, hiding the browser's tabs and address bar, and the mouse pointer hides when you're not moving it.
@@ -30,7 +30,7 @@ The board is a pile of wrapped presents under string lights, the scores hang as 
 | Pick | The team with the ★ on its tag chooses a category and value. Click that present, or the team taps it on a phone. |
 | Read | Someone reads the clue aloud, then presses **Space** to open the buzzers. Or let the computer read it (the speaker button, or **R**): the buzzers open by themselves when it finishes. |
 | Buzz | Players tap their phones, or slap the table and shout before the string of bulbs goes dark. For table slaps, click the team that was first, or press its number (1, 2, 3…). Each team rings its own bell. |
-| Answer | The team says its answer out loud or types it on a phone. If they said it, type it in and press **Enter**. The app checks it without showing the answer; **Enter** again confirms. Right answers win the value and take control. Wrong answers lose the value, and the other teams can buzz in. |
+| Answer | The team says its answer out loud or types it on a phone. If they said it, type it in and press **Enter**. The app checks it without showing the answer (see **Judging** below); **Enter** again confirms. Right answers win the value and take control. Wrong answers lose the value, and the other teams can buzz in. |
 | Reveal | The answer and a fun fact appear on the TV and every phone. Press **Space** to go back to the presents, or the team in control picks the next one on its phone. |
 
 - **Golden Ornament** (hidden on 1 clue in round 1 and 2 in round 2): only the team that found it plays. They wager from $5 up to their score, or up to the round's top value if that's higher.
@@ -41,6 +41,13 @@ The board is a pile of wrapped presents under string lights, the scores hang as 
   3. Teams are revealed from lowest score to highest. Rule each answer right or wrong, then enter the wager, and their score moves. Answers and wagers sent from phones are already filled in; for paper, type in what they wrote.
 - **Ties:** play the tiebreaker clue, or share the win.
 - **The end:** the winners get confetti, and the TV hands out awards: quickest on the buzzer, most right answers, Golden touch and bravest Final wager.
+
+### Judging
+
+- An answer that matches the answer card (or a listed alternate) counts at once, give or take "What is…", articles, plurals and number words.
+- **With an OpenAI key connected**, anything else goes to the AI judge, on ready-made boards too. It accepts misspellings and other ways of saying it, and rejects a different word even when it's spelled almost the same ("Mitten" for "Kitten").
+- **Without a key**, the answer card decides. It forgives harmless slips (a missing or swapped vowel, doubled letters, two letters the wrong way round) but not a different first letter, a different number, or (in shorter answers) one consonant swapped for another. Anything else shows **That's not on the answer card**.
+- Either way the host has the last word: **Correct** and **Wrong** always work, and ⌘Z / Ctrl+Z undoes a ruling.
 
 ### Phones as buzzers
 
@@ -86,7 +93,7 @@ Every push to `main` deploys to https://yuletide-showdown.vercel.app automatical
 
 - `src/engine/` holds the game rules as a pure, tested state machine. Every action is an event; the state is rebuilt by replaying events, which gives undo and refresh-safety.
 - `src/ai/` contains the OpenAI calls (Structured Outputs), prompts, and the generate → fact-check → fix pipeline.
-- `src/judge/match.ts` is the offline answer matcher.
+- `src/judge/match.ts` is the offline answer matcher: exact answers plus only the spelling slips that can't make a different word.
 - `src/boards/` holds the ready-made boards (`family.ts`, `kids.ts`; the original practice board is in `src/practiceBoard.ts`) and `pool.ts`, which builds them and deals **Mix it up** boards. `boards.test.ts` checks every clue: five per category plus a spare, no clue that contains its own answer, and no answer repeated within the family or kids collection. Spoilers, obviously.
 - `src/ui/` contains the React screens.
 - `src/phones/` holds phone play: `protocol.ts` decides what phones see (never an answer before the TV reveals it) and checks everything they send; `link.ts` is the Supabase Realtime channel; `PhoneApp.tsx` is the phone's screen (any URL with `?join=CODE`).

@@ -2133,8 +2133,12 @@ input[type='range'] {
 .judge-result .bad {
   color: #ff9a9a;
 }
-.judge-result .warn {
+.judge-result .warn,
+.judge-result .judge-offline {
   color: #ffd479;
+}
+.judge-result .judge-offline {
+  font-weight: 400;
 }
 .judge-result .thinking {
   color: var(--gold-soft);

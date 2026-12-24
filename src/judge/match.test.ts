@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clueContainsResponse, localMatch, normalize } from './match';
+import { checkAnswer, clueContainsResponse, localMatch, normalize } from './match';
 
 describe('normalize', () => {
   it('strips question form, articles, punctuation and accents', () => {
@@ -37,6 +37,61 @@ describe('localMatch', () => {
     expect(localMatch('', 'Rudolph')).toBe('unsure');
     // Short answers get no typo allowance.
     expect(localMatch('cat', 'hat')).toBe('unsure');
+  });
+});
+
+describe('checkAnswer', () => {
+  it('tells exact answers from spelling slips', () => {
+    expect(checkAnswer('What is the Nutcracker?', 'The Nutcracker')).toBe('exact');
+    expect(checkAnswer('12', 'Twelve')).toBe('exact');
+    expect(checkAnswer('christmas carol', 'A Christmas Carol')).toBe('exact');
+    expect(checkAnswer('Holland', 'The Netherlands', ['Holland'])).toBe('exact');
+    expect(checkAnswer('rudolf', 'Rudolph')).toBe('typo');
+    expect(checkAnswer('', 'Rudolph')).toBe('no');
+  });
+
+  it('forgives harmless spelling slips', () => {
+    const slips: [string, string][] = [
+      ['nutcraker', 'The Nutcracker'],
+      ['carribou', 'Caribou'],
+      ['Germanyy', 'Germany'],
+      ['Hogmany', 'Hogmanay'],
+      ['Raindeer', 'Reindeer'],
+      ['Gingerbred', 'Gingerbread'],
+      ['Tinsle', 'Tinsel'],
+      ['Krampis', 'Krampus'],
+      ['Narwal', 'Narwhal'],
+      ['Pointsettia', 'Poinsettia'],
+      ['Wenseslas', 'Wenceslas'],
+      ['gluwein', 'Glühwein'],
+      ['rokefeller center', 'Rockefeller Center'],
+      ['candycane', 'Candy cane'],
+    ];
+    for (const [given, card] of slips) expect(`${given}: ${checkAnswer(given, card)}`).toBe(`${given}: typo`);
+  });
+
+  it('never takes a different word for a typo', () => {
+    const wrong: [string, string][] = [
+      ['Mitten', 'Kitten'],
+      ['Holly', 'Jolly'],
+      ['Light', 'Night'],
+      ['Glue', 'Blue'],
+      ['Bold', 'Gold'],
+      ['Slow', 'Snow'],
+      ['Front', 'Frost'],
+      ['Sheep', 'Sleep'],
+      ['Bunny', 'Funny'],
+      ['Poland', 'Holland'],
+      ['Austria', 'Australia'],
+      ['Gemini 7', 'Gemini 6'],
+      ['January 6', 'January 7'],
+      ['Apollo 7', 'Apollo 8'],
+      ['Elvis', 'Elves'],
+      ['A ball', 'A bell'],
+      ['Goose', 'Geese'],
+      ['25', '24'],
+    ];
+    for (const [given, card] of wrong) expect(`${given}: ${checkAnswer(given, card)}`).toBe(`${given}: no`);
   });
 });
 
